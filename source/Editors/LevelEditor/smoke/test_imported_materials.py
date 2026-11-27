@@ -22,6 +22,7 @@ pytestmark = pytest.mark.no_editor
 GEOM_GUID = "1234567890AB0005"         # its "stone" instance is 05DD7F9D9C42C09F: a guid with a leading zero (see test_folders_are_named_without_leading_zeros)
 PBR       = "8D45F86DC5F2C003"          # xmaterial_instance::import::default_pbr_material_v
 ALPHA     = "FF22104E737E58EB"          # default_pbr_alpha_test_material_v
+TRANS     = "196760506F8C3095"          # default_pbr_translucent_material_v (C137)
 
 HEADER = """[ DescriptorVersion ]
 { Major:d  Minor:d }
@@ -113,7 +114,7 @@ def project(tmp_path):
     png(prj / "Assets/model/textures/leaf_diff.png",  (40, 160, 40, 255))
     png(prj / "Assets/model/textures/leaf_mask.png",  (255, 255, 255, 255))
 
-    for guid in (PBR, ALPHA):
+    for guid in (PBR, ALPHA, TRANS):
         v = int(guid, 16)
         log = prj / "Cache/Resources/Logs/Material" / f"{v & 0xFF:02X}" / f"{(v >> 8) & 0xFF:02X}" / f"{v:X}.log"
         log.mkdir(parents=True)
@@ -586,3 +587,88 @@ def test_a_material_with_factors_takes_the_models_constants_over_one_white_map(p
     f = overrides(stone)
     assert "BaseColorFactor" not in f, "a color map: the factor stays at its default"
     assert f["EmissiveColor"] == [0, 0, 0, 1] and f["MetallicFactor"][0] == 0 and f["RoughnessFactor"][0] == pytest.approx(0.8)
+
+
+# C137: what the material says (a glTF's alphaMode) first, else what its alpha holds (only 0 and 1 cuts out, values between blend)
+def png_pixels(path: Path, pixels: list[tuple[int, int, int, int]], size: int) -> None:
+    """An RGBA PNG of size x size given texel by texel, row by row (stdlib only)."""
+    raw = b"".join(b"\x00" + b"".join(bytes(px) for px in pixels[y * size:(y + 1) * size]) for y in range(size))
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+PUNCH = [(200, 200, 200, 255 if (x + y) % 2 else 0) for y in range(8) for x in range(8)]       # only 0 and 1: a cut-out
+GLASS = [(255, 255, 255, 120 + (x * 8 + y) % 17) for y in range(8) for x in range(8)]           # 0.47..0.53 everywhere: Dead Man's lenses
+
+
+def gltf_model(folder: Path, materials: list[dict]) -> None:
+    """One triangle per material (the same three vertices); the images the materials name are written by the caller."""
+    import base64, json
+    blob = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 1, 1, 0) + struct.pack("<6f", 0, 0, 1, 0, 1, 1) + struct.pack("<9f", 0, 0, 1, 0, 0, 1, 0, 0, 1)
+    images = sorted({m["pbrMetallicRoughness"]["baseColorTexture"]["uri"] for m in materials if "baseColorTexture" in m["pbrMetallicRoughness"]})
+    mats = json.loads(json.dumps(materials))
+    for m in mats:
+        if "baseColorTexture" in m["pbrMetallicRoughness"]:
+            m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": images.index(m["pbrMetallicRoughness"]["baseColorTexture"]["uri"])}
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "Model"}],
+           "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1, "NORMAL": 2}, "material": i} for i in range(len(mats))]}],
+           "materials": mats, "images": [{"uri": u} for u in images], "textures": [{"source": i} for i in range(len(images))],
+           "buffers": [{"byteLength": len(blob), "uri": "data:application/octet-stream;base64," + base64.b64encode(blob).decode()}],
+           "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36}, {"buffer": 0, "byteOffset": 36, "byteLength": 24}, {"buffer": 0, "byteOffset": 60, "byteLength": 36}],
+           "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
+                         {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2"},
+                         {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC3"}]}
+    (folder / "model.gltf").write_text(json.dumps(doc))
+
+
+def layout_with_alpha(prj: Path) -> None:
+    """The parameters the PBR materials have (their MaterialLayout.txt): BaseColorFactor, and the masked one's Alpha Cutoff."""
+    for guid, decls in ((PBR, [("BaseColorFactor", "COLOR", 0xFAC70000)]), (TRANS, [("BaseColorFactor", "COLOR", 0xFAC70000)]),
+                        (ALPHA, [("BaseColorFactor", "COLOR", 0xFAC70000), ("Alpha Cutoff", "FLOAT", 0xA1FAC0700FF00001)])):
+        rows = ['  "manifest/Version" ;s32 1', f'  "manifest/Decls[]" ;s64 {len(decls)}']
+        for i, (name, kind, ident) in enumerate(decls):
+            rows += [f'  "manifest/Decls[G:{i}]/ID" ;u64 #{ident:X}', f'  "manifest/Decls[G:{i}]/Name" ;string "{name}"', f'  "manifest/Decls[G:{i}]/Type" ;enum "{kind}"']
+            rows += [f'  "manifest/Decls[G:{i}]/Default/{c}" ;f32 {0.5 if name == "Alpha Cutoff" else 1}' for c in "XYZW"]
+        text = "< s32:d u32:g s16:C u16:H s8:c u8:h f32:f f64:F string:s wstring:S u64:G s64:D bool:c full_guid:GG enum:s >\n\n" \
+               f"[ xProperties : {len(rows)} ]\n{{ Name:s  Value:? }}\n" + "\n".join(rows) + "\n"
+        v = int(guid, 16)
+        (prj / "Cache/Resources/Logs/Material" / f"{v & 0xFF:02X}" / f"{(v >> 8) & 0xFF:02X}" / f"{v:X}.log" / "MaterialLayout.txt").write_text(text)
+
+
+def test_a_gltf_material_is_what_its_alpha_mode_says(project):
+    folder = project / "Assets/model"
+    png_pixels(folder / "textures/glass.png", GLASS, 8)
+    png_pixels(folder / "textures/punch.png", PUNCH, 8)
+    gltf_model(folder, [
+        {"name": "lens",  "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorTexture": {"uri": "textures/glass.png"}}},
+        {"name": "tint",  "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.3, 0.4, 0.5]}},
+        {"name": "sign",  "pbrMetallicRoughness": {"baseColorTexture": {"uri": "textures/punch.png"}}},              # no alphaMode: OPAQUE
+        {"name": "fence", "alphaMode": "MASK", "alphaCutoff": 0.3, "pbrMetallicRoughness": {"baseColorTexture": {"uri": "textures/punch.png"}}}])
+    desc = guid_folder(project / "Descriptors", "GeomStatic", GEOM_GUID) / "Descriptor.txt"
+    desc.write_text(desc.read_text().replace("model.obj", "model.gltf"))
+    layout_with_alpha(project)
+    out = compile_geom(project)
+    instances = virtual(project, "MaterialInstance")
+    assert {"lens", "tint", "sign", "fence"} <= set(instances), out[-2000:]
+    assert f"#{TRANS} " in instances["lens"][1], "BLEND: translucent, not cut at 0.5 (the speckle of C137)"
+    assert f"#{TRANS} " in instances["tint"][1], "BLEND with only a factor alpha: translucent"
+    assert overrides(instances["tint"][1])["BaseColorFactor"][3] == pytest.approx(0.5), "the factor's alpha goes with it"
+    assert f"#{PBR} " in instances["sign"][1], "OPAQUE: the texture's alpha is not a coverage"
+    assert f"#{ALPHA} " in instances["fence"][1], "MASK: alpha tested"
+    assert overrides(instances["fence"][1])["Alpha Cutoff"][0] == pytest.approx(0.3), "with the file's own cutoff"
+    glass = [t for n, t in virtual(project, "Texture").items() if n.startswith("glass")]
+    assert glass and '"COLOR_AND_ALPHA"' in glass[0][1], "a blended alpha is filtered as it is (no cut-out coverage in the mips)"
+
+
+def test_without_an_alpha_mode_the_texture_says_cut_out_or_blend(project):
+    folder = project / "Assets/model"
+    png_pixels(folder / "textures/stone_diff.png", GLASS, 8)     # stone: a color map whose alpha has values between 0 and 1
+    png_pixels(folder / "textures/leaf_diff.png", PUNCH, 8)      # leaf: only 0 and 1, no opacity map
+    (folder / "model.mtl").write_text(MTL.replace("map_d textures\\leaf_mask.png\n", "").replace("newmtl lamp\n", "newmtl lamp\nd 0.5\n"))
+    out = compile_geom(project)
+    instances = virtual(project, "MaterialInstance")
+    assert f"#{TRANS} " in instances["stone"][1], "values between 0 and 1: translucent\n" + out[-1500:]
+    assert f"#{ALPHA} " in instances["leaf"][1], "only 0 and 1: punch-through"
+    assert f"#{TRANS} " in instances["lamp"][1], "no map, opacity 0.5: translucent"
