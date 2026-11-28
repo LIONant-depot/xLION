@@ -7,6 +7,7 @@
 // around xproperty::inspector so Texture/Material/... editors do not re-copy the same
 // AppendEntity / theme / ShowEmbedded boilerplate.
 #include "dependencies/xeditor/include/xeditor/hint.h"
+#include "dependencies/xresource_pipeline_v2/source/editor/xresource_editor_inspector_pickers.h"     // every panel draws resource references the standard way
 #include <algorithm>
 #include <format>
 #include <string>
@@ -128,6 +129,7 @@ namespace xeditor
         {
             ApplyLevelEditorInspectorTheme(m_Inspector);
             WireScaleLockToggle(m_Inspector);
+            xresource_editor::WireResourcePickerCallbacks(m_Inspector);     // a resource reference draws as the one standard widget (icon, name, buttons); without it the row was blank
         }
 
         void Clear() noexcept
