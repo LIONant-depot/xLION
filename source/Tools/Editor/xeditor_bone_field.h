@@ -55,11 +55,17 @@ namespace xeditor::bone_field
         return S;
     }
 
+    inline void DrawFrom(const std::vector<std::string>& All, xproperty::inspector& Inspector, const xproperty::type::object& Obj, void* pInstance, std::string_view Path, const xproperty::any& Value, bool& bHandled) noexcept;
     inline void Draw(xproperty::inspector& Inspector, const xproperty::type::object& Obj, void* pInstance, std::string_view Path, const xproperty::any& Value, bool& bHandled) noexcept
     {
         const std::uint64_t Skeleton = SkeletonOf(pInstance, Obj, Path);
         if (Skeleton == 0) return;
-        const auto& All = Names(Skeleton);
+        DrawFrom(Names(Skeleton), Inspector, Obj, pInstance, Path, Value, bHandled);
+    }
+
+    // The same picker over a list of bone names the caller already has (the skeleton editor's own bones: its IK tab)
+    inline void DrawFrom(const std::vector<std::string>& All, xproperty::inspector& Inspector, const xproperty::type::object& Obj, void* pInstance, std::string_view Path, const xproperty::any& Value, bool& bHandled) noexcept
+    {
         if (All.empty()) return;
         bHandled = true;
         const std::string Now = Value.get<std::string>();
