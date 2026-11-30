@@ -436,6 +436,33 @@ namespace xeditor
             }
         };
 
+        // ShowPanel: brings one of the editor's panels to the front (its tab chosen) - the console's way to what a click on a tab does (R194: every
+        // control has a command; the harness click on a tab is not reliable)
+        struct show_panel_cmd : xundo::query_command_base
+        {
+            std::string&                m_Want;
+            xcmdline::parser::handle    m_hName;
+            show_panel_cmd(xundo::system& System, std::string& Want) noexcept : query_command_base(System, "ShowPanel", nullptr), m_Want(Want) { RegisterArguments(); }
+            const char* getCommandHelp() const noexcept override { return "Brings a panel of this editor to the front (its tab chosen). Usage: ShowPanel -Name \"Bone Hierarchy\""; }
+            void RegisterArguments() noexcept override { m_hName = m_Parser.addOption("Name", "The panel's name as its tab shows it", true, 1); }
+            std::string Query() noexcept override
+            {
+                std::string Name; if (!cmd_util::GetArg(m_Parser, m_hName, Name) || Name.empty()) return "ShowPanel: give -Name";
+                m_Want = Name; return "ShowPanel: " + Name;
+            }
+        };
+
+        // EditMode: the editor's Edit Mode bar from the console (R197; the bar's buttons and this are one switch)
+        struct edit_mode_cmd : xundo::query_command_base
+        {
+            std::function<std::string(const std::string&)> m_Fn;
+            xcmdline::parser::handle                        m_hMode;
+            edit_mode_cmd(xundo::system& System, std::function<std::string(const std::string&)> Fn) noexcept : query_command_base(System, "EditMode", nullptr), m_Fn(std::move(Fn)) { RegisterArguments(); }
+            const char* getCommandHelp() const noexcept override { return "The editor's Edit Mode (the bar under the toolbar): what you edit decides what the view and the left panel show. Without -Mode: the current one and the list. Usage: EditMode [-Mode IK]"; }
+            void RegisterArguments() noexcept override { m_hMode = m_Parser.addOption("Mode", "The mode's name as its button shows it", false, 1); }
+            std::string Query() noexcept override { std::string M; (void)cmd_util::GetArg(m_Parser, m_hMode, M); return m_Fn(M); }
+        };
+
         struct undo_cmd : xundo::query_command_base
         {
             undo_cmd(xundo::system& System) noexcept : query_command_base(System, "Undo", nullptr) {}
@@ -591,6 +618,10 @@ namespace xeditor
         document_cmds::redo_cmd                 m_RedoCmd;
         document_cmds::compile_status_cmd       m_CompileStatus;
         document_cmds::cancel_compile_cmd       m_CancelCompile;
+        std::string                             m_ShowPanel;                // ShowPanel's request: that panel comes to the front next frame
+        document_cmds::show_panel_cmd           m_ShowPanelCmd{ m_Undo, m_ShowPanel };
+        int                                     m_EditMode = 0;             // the Edit Mode bar's choice (index into EditModes)
+        document_cmds::edit_mode_cmd            m_EditModeCmd{ m_Undo, [this](const std::string& M) { return EditModeCommand(M); } };
 
         xgpu::device*                           m_pDevice = nullptr;
         std::string                             m_TypeName;
@@ -631,6 +662,23 @@ namespace xeditor
             const bool bShown = ImGui::Begin(pTitle, pOpen, Flags);
             if (auto* pCtx = ActionContext()) { pCtx->Scope(m_Actions); RegisterActions(*pCtx); }
             return bShown;
+        }
+
+        // ---- Edit modes (R197): an editor with several things to edit (Bones, Constraints, IK) lists them; the bar under the toolbar picks one and the
+        // mode - never a visible tab - decides what the view and the left (display/debug) panel show. EditModeTools: the mode's tools on that bar.
+        virtual std::span<const char* const> EditModes()     const noexcept { return {}; }
+        virtual std::span<const char* const> EditModeHelp()  const noexcept { return {}; }
+        virtual void OnEditMode(int /*From*/, int /*To*/) noexcept {}
+        virtual void EditModeTools() noexcept {}
+        void SetEditMode(int Mode) noexcept { if (Mode == m_EditMode || Mode < 0 || Mode >= int(EditModes().size())) return; const int From = m_EditMode; m_EditMode = Mode; OnEditMode(From, Mode); }
+        std::string EditModeCommand(const std::string& Want) noexcept
+        {
+            const auto M = EditModes();
+            if (M.empty()) return "EditMode: this editor has no edit modes";
+            std::string List; for (const auto* p : M) List += (List.empty() ? "" : ", ") + std::string(p);
+            if (Want.empty()) return std::format("EditMode: {} (modes: {})", M[std::size_t(m_EditMode)], List);
+            for (int i = 0; i < int(M.size()); ++i) if (xstrtool::findI(M[std::size_t(i)], Want) == 0 && std::string_view(M[std::size_t(i)]).size() == Want.size()) { SetEditMode(i); return std::format("EditMode: {}", M[std::size_t(i)]); }
+            return std::format("EditMode: no mode '{}' (modes: {})", Want, List);
         }
 
         virtual void OnDocumentReplaced() noexcept {}           // an undo rebuilt the content
@@ -783,6 +831,7 @@ namespace xeditor
                 // panel of its side, as a tab, instead of floating small in a corner
                 if (ImGui::FindWindowSettingsByID(ImHashStr(P.m_Title.c_str())) == nullptr && ImGui::FindWindowByName(P.m_Title.c_str()) == nullptr)
                     if (const ImGuiID Sibling = SiblingDockId(P); Sibling != 0) ImGui::SetNextWindowDockID(Sibling, ImGuiCond_Always);
+                if (!m_ShowPanel.empty() && P.m_Title.starts_with(m_ShowPanel + "##")) { ImGui::SetNextWindowFocus(); m_ShowPanel.clear(); }
                 if (BeginEditorWindow(P.m_Title.c_str(), nullptr, P.m_Flags)) P.m_Render();      // the keys are live while this panel has the focus
                 ImGui::End();
             }
@@ -818,6 +867,11 @@ namespace xeditor
                 m_ValidationErrors.clear();
                 if (m_Document.isLoaded()) m_Document.Validate(m_ValidationErrors);
                 RenderToolbar();
+                if (m_Document.isLoaded() && !EditModes().empty())
+                {
+                    int Mode = m_EditMode;
+                    if (RenderEditModeBar(EditModes(), EditModeHelp(), Mode, [this] { EditModeTools(); })) SetEditMode(Mode);
+                }
                 if (m_Document.isLoaded()) RenderPanels();
                 else ImGui::Text("Failed to load the %s.", m_TypeName.c_str());
             }

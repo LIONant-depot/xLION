@@ -7,6 +7,8 @@
 // color LevelEditor's Level Editor menu bar uses (official editor theme). Host windows must pass
 // ImGuiWindowFlags_MenuBar to ImGui::Begin. Hosts must also PushStyleVar(WindowPadding, 0) around Begin/End like LevelEditor's Level Editor, or a hairline gap appears under the menu bar.
 // Feedback colors/layout follow xresource_editor's Compile + Feedback strip.
+#include <functional>
+#include <span>
 #include "dependencies/xundo/source/xundo_system.h"
 #include "dependencies/xeditor/include/xeditor/hint.h"
 #include "dependencies/xresource_pipeline_v2/source/editor/xresource_editor_asset_mgr.h"
@@ -138,6 +140,32 @@ namespace xeditor
             if (V.m_Seconds >= 0.0) { ImGui::SameLine(0, 8); ImGui::TextDisabled("waiting %s", ui::FormatSeconds(V.m_Seconds).c_str()); }
         }
         // (when it is over there is nothing here: the Feedback button says how it went)
+    }
+
+    // The Edit Mode bar (R197, Tomas 2026-11-30: "an Edit Mode in a new tool bar... where you can select the mode you are editing... Constraints, IK,
+    // etc... Base on that then the tool bar may add or remove tools there. It could also add or remove items in the Skeleton View"). One row under the
+    // editor's toolbar: "Edit" and one button per mode (the current one lit), then the mode's own tools (Tools, may be empty). What a mode shows is
+    // decided by the mode, never by which panel or tab is showing (tabs move). Returns true when the mode changed. Every editor with modes uses this.
+    inline bool RenderEditModeBar(std::span<const char* const> Modes, std::span<const char* const> Help, int& Mode, const std::function<void()>& Tools = {}) noexcept
+    {
+        if (Modes.empty()) return false;
+        bool bChanged = false;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2, 2));
+        ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("Edit"); ImGui::SameLine(0, 8);
+        for (int i = 0; i < int(Modes.size()); ++i)
+        {
+            const bool bOn = i == Mode;
+            if (bOn) { ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1)); }
+            if (ImGui::Button(Modes[std::size_t(i)]) && !bOn) { Mode = i; bChanged = true; }
+            if (bOn) ImGui::PopStyleColor(2);
+            if (ImGui::IsItemHovered() && std::size_t(i) < Help.size() && Help[std::size_t(i)]) xeditor::hint::Text("%s", Help[std::size_t(i)]);
+            ImGui::SameLine(0, 2);
+        }
+        ImGui::PopStyleVar();
+        if (Tools) { ImGui::SameLine(0, 10); ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical); ImGui::SameLine(0, 10); Tools(); }
+        else ImGui::NewLine();
+        ImGui::Separator();
+        return bChanged;
     }
 
     inline void RenderEditorToolbar(toolbar_model& Model) noexcept
