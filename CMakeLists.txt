@@ -119,23 +119,6 @@ foreach(ConfigOnlyPlugin xprefab.plugin xShareComponent.plugin xmaterial_subgrap
     endif()
 endforeach()
 
-# xmaterial.plugin hardcodes the pre-port path to the Command Console's text-editor widget
-# (source/Examples/E19_MaterialEditor/E19_TextEditor.h) - that file now lives at
-# source/Tools/Editor/xeditor_text_widget.h (see the port's own file-migration notes). Idempotent
-# patch, same technique as the imgui-node-editor patches below.
-set(XMATERIAL_EDITOR_H "${CMAKE_SOURCE_DIR}/plugins/xmaterial.plugin/source/Editor/xmaterial_editor.h")
-if(EXISTS "${XMATERIAL_EDITOR_H}")
-  file(READ "${XMATERIAL_EDITOR_H}" XMATERIAL_EDITOR_CONTENTS)
-  string(FIND "${XMATERIAL_EDITOR_CONTENTS}" "source/Examples/E19_MaterialEditor/E19_TextEditor.h" TEXTEDITOR_OLD_PATH_FOUND)
-  if(NOT TEXTEDITOR_OLD_PATH_FOUND EQUAL -1)
-    string(REPLACE
-      "source/Examples/E19_MaterialEditor/E19_TextEditor.h"
-      "source/Tools/Editor/xeditor_text_widget.h"
-      XMATERIAL_EDITOR_PATCHED "${XMATERIAL_EDITOR_CONTENTS}")
-    file(WRITE "${XMATERIAL_EDITOR_H}" "${XMATERIAL_EDITOR_PATCHED}")
-  endif()
-endif()
-
 # xtexture.plugin's resource-loader .cpp assumes it sits 2 directories below a "tools" sibling
 # folder (a layout from whichever repo it was originally vendored inside) - true for wherever
 # xGPU's own build reaches it from, not for this one (plugins/xtexture.plugin/source/, symlinked
@@ -183,6 +166,7 @@ FetchAndPopulate("https://github.com/LIONant-depot/xgraph.git" "main")          
 FetchAndPopulate("https://github.com/LIONant-depot/xsource_control.git" "main")
 FetchAndPopulate("https://github.com/thedmd/imgui-node-editor.git" "master")
 FetchAndPopulate("https://github.com/CedricGuillemet/ImGuizmo.git" "master")
+FetchAndPopulate("https://github.com/nickreal03/xImGuiColorTextEdit.git" "master")   # the text editor widget (TextEditor: shader code, the Command Console); our fork, edited freely
 
 # A fresh setup: the plugins are cloned and built now that every shared engine dependency is on disk (see the example.lionprj block above).
 if(XLION_RUN_INSTALL_BAT)
@@ -474,6 +458,8 @@ set(XLION_EXTRA_SOURCES
   "dependencies/xtextfile/source/xtextfile.cpp"
   "dependencies/xproperty/source/xcore/my_properties.cpp"
   "dependencies/xproperty/source/examples/imgui/xPropertyImGuiInspector.cpp"
+  "dependencies/xImGuiColorTextEdit/TextEditor.h"
+  "dependencies/xImGuiColorTextEdit/TextEditor.cpp"
 
   "plugins/xmaterial.plugin/source/Graph/xmaterial_graph.cpp"
   "plugins/xmaterial.plugin/source/Graph/xmaterial_graph.h"
@@ -526,8 +512,6 @@ set(XLION_COMMON_SOURCES
   "source/Tools/Editor/xeditor_registry.h"
   "source/Tools/Editor/xeditor_resource_editor.h"
   "source/Tools/Editor/xeditor_resource_tab.h"
-  "source/Tools/Editor/xeditor_text_widget.h"
-  "source/Tools/Editor/xeditor_text_widget.cpp"
   "source/Tools/Editor/xeditor_thumbnail.h"
   "source/Tools/Editor/xeditor_thumbnail_cache.h"
   "source/Tools/Editor/xeditor_toolbar.h"

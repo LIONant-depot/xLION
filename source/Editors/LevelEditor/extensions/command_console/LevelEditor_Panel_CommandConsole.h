@@ -54,7 +54,7 @@
 
 // top-of-file include).
 
-#include "source/Tools/Editor/xeditor_text_widget.h"
+#include "dependencies/xImGuiColorTextEdit/TextEditor.h"
 #include "dependencies/xeditor/include/xeditor/hint.h"
 
 #include "source/Editors/LevelEditor/extensions/command_console/LevelEditor_CommandConsolePipe.h"
