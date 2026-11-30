@@ -87,10 +87,18 @@ namespace xeditor
         template<typename BODY, typename EXTRA>
         void Render(const ImVec2& Avail, xeditor_tools::camera_state& Camera, BODY&& Body, EXTRA&& Extra) noexcept
         {
+            Render(Avail, Camera, std::forward<BODY>(Body), [](bool) { return false; }, std::forward<EXTRA>(Extra));
+        }
+
+        // With the editor's Edit Mode first (R197: the mode drop-down leads the editing view's toolbar, so a narrow view never hides it): Lead(bHorizontal) returns whether it drew
+        template<typename BODY, typename LEAD, typename EXTRA>
+        void Render(const ImVec2& Avail, xeditor_tools::camera_state& Camera, BODY&& Body, LEAD&& Lead, EXTRA&& Extra) noexcept
+        {
             ximgui::toolbar::RenderToolbarHost(m_Host, Avail, [&](const char*, ximgui::toolbar::axis Axis)
             {
-                CameraButtons(Camera, Axis);
                 const bool bHorizontal = Axis == ximgui::toolbar::axis::Horizontal;
+                if (Lead(bHorizontal) && bHorizontal) ImGui::SameLine();      // (Lead returns whether it drew anything)
+                CameraButtons(Camera, Axis);
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2.0f, ImGui::GetStyle().ItemSpacing.y));
                 if (bHorizontal) { ImGui::SameLine(); ImGui::TextDisabled("|"); }
                 else ImGui::Separator();

@@ -142,29 +142,24 @@ namespace xeditor
         // (when it is over there is nothing here: the Feedback button says how it went)
     }
 
-    // The Edit Mode bar (R197, Tomas 2026-11-30: "an Edit Mode in a new tool bar... where you can select the mode you are editing... Constraints, IK,
-    // etc... Base on that then the tool bar may add or remove tools there. It could also add or remove items in the Skeleton View"). One row under the
-    // editor's toolbar: "Edit" and one button per mode (the current one lit), then the mode's own tools (Tools, may be empty). What a mode shows is
-    // decided by the mode, never by which panel or tab is showing (tabs move). Returns true when the mode changed. Every editor with modes uses this.
-    inline bool RenderEditModeBar(std::span<const char* const> Modes, std::span<const char* const> Help, int& Mode, const std::function<void()>& Tools = {}) noexcept
+    // The Edit Mode drop-down (R197, Tomas 2026-11-30): on the toolbar of the view where the editing happens (the Skeleton Viewport's), never a
+    // row of its own (vertical space) and never buttons (one mode at a time). What a mode shows is decided by the mode, never by which panel or tab
+    // is showing (tabs move). Returns true when the mode changed. Every editor with modes uses this.
+    inline bool EditModeCombo(std::span<const char* const> Modes, std::span<const char* const> Help, int& Mode, float Width = 120.0f) noexcept
     {
-        if (Modes.empty()) return false;
+        if (Modes.empty() || Mode < 0 || Mode >= int(Modes.size())) return false;
         bool bChanged = false;
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2, 2));
-        ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("Edit"); ImGui::SameLine(0, 8);
-        for (int i = 0; i < int(Modes.size()); ++i)
+        ImGui::SetNextItemWidth(Width);
+        if (ImGui::BeginCombo("##EditMode", Modes[std::size_t(Mode)]))
         {
-            const bool bOn = i == Mode;
-            if (bOn) { ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)); ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1)); }
-            if (ImGui::Button(Modes[std::size_t(i)]) && !bOn) { Mode = i; bChanged = true; }
-            if (bOn) ImGui::PopStyleColor(2);
-            if (ImGui::IsItemHovered() && std::size_t(i) < Help.size() && Help[std::size_t(i)]) xeditor::hint::Text("%s", Help[std::size_t(i)]);
-            ImGui::SameLine(0, 2);
+            for (int i = 0; i < int(Modes.size()); ++i)
+            {
+                if (ImGui::Selectable(Modes[std::size_t(i)], i == Mode) && i != Mode) { Mode = i; bChanged = true; }
+                if (ImGui::IsItemHovered() && std::size_t(i) < Help.size() && Help[std::size_t(i)]) xeditor::hint::Text("%s", Help[std::size_t(i)]);
+            }
+            ImGui::EndCombo();
         }
-        ImGui::PopStyleVar();
-        if (Tools) { ImGui::SameLine(0, 10); ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical); ImGui::SameLine(0, 10); Tools(); }
-        else ImGui::NewLine();
-        ImGui::Separator();
+        else if (ImGui::IsItemHovered()) xeditor::hint::Text("Edit mode: what you are editing - it decides what the view and the left panel show");
         return bChanged;
     }
 

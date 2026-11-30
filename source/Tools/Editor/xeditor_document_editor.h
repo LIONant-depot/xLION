@@ -458,7 +458,7 @@ namespace xeditor
             std::function<std::string(const std::string&)> m_Fn;
             xcmdline::parser::handle                        m_hMode;
             edit_mode_cmd(xundo::system& System, std::function<std::string(const std::string&)> Fn) noexcept : query_command_base(System, "EditMode", nullptr), m_Fn(std::move(Fn)) { RegisterArguments(); }
-            const char* getCommandHelp() const noexcept override { return "The editor's Edit Mode (the bar under the toolbar): what you edit decides what the view and the left panel show. Without -Mode: the current one and the list. Usage: EditMode [-Mode IK]"; }
+            const char* getCommandHelp() const noexcept override { return "The editor's Edit Mode (the drop-down on its view's toolbar): what you edit decides what the view and the left panel show. Without -Mode: the current one and the list. Usage: EditMode [-Mode IK]"; }
             void RegisterArguments() noexcept override { m_hMode = m_Parser.addOption("Mode", "The mode's name as its button shows it", false, 1); }
             std::string Query() noexcept override { std::string M; (void)cmd_util::GetArg(m_Parser, m_hMode, M); return m_Fn(M); }
         };
@@ -665,11 +665,11 @@ namespace xeditor
         }
 
         // ---- Edit modes (R197): an editor with several things to edit (Bones, Constraints, IK) lists them; the bar under the toolbar picks one and the
-        // mode - never a visible tab - decides what the view and the left (display/debug) panel show. EditModeTools: the mode's tools on that bar.
+        // mode - never a visible tab - decides what the view and the left (display/debug) panel show. EditModeCombo() goes on the editing view's toolbar.
         virtual std::span<const char* const> EditModes()     const noexcept { return {}; }
         virtual std::span<const char* const> EditModeHelp()  const noexcept { return {}; }
         virtual void OnEditMode(int /*From*/, int /*To*/) noexcept {}
-        virtual void EditModeTools() noexcept {}
+        bool EditModeCombo(float Width = 120.0f) noexcept { int M = m_EditMode; if (!xeditor::EditModeCombo(EditModes(), EditModeHelp(), M, Width)) return false; SetEditMode(M); return true; }     // (put it on the editing view's toolbar)
         void SetEditMode(int Mode) noexcept { if (Mode == m_EditMode || Mode < 0 || Mode >= int(EditModes().size())) return; const int From = m_EditMode; m_EditMode = Mode; OnEditMode(From, Mode); }
         std::string EditModeCommand(const std::string& Want) noexcept
         {
@@ -867,11 +867,6 @@ namespace xeditor
                 m_ValidationErrors.clear();
                 if (m_Document.isLoaded()) m_Document.Validate(m_ValidationErrors);
                 RenderToolbar();
-                if (m_Document.isLoaded() && !EditModes().empty())
-                {
-                    int Mode = m_EditMode;
-                    if (RenderEditModeBar(EditModes(), EditModeHelp(), Mode, [this] { EditModeTools(); })) SetEditMode(Mode);
-                }
                 if (m_Document.isLoaded()) RenderPanels();
                 else ImGui::Text("Failed to load the %s.", m_TypeName.c_str());
             }
