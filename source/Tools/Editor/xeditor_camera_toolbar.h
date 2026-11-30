@@ -8,6 +8,7 @@
 //
 // An editor holds one camera_toolbar per viewport, calls Init once (a unique id: the guid of its resource) and draws its viewport through Render:
 //      m_CameraToolbar.Render(ImGui::GetContentRegionAvail(), m_Camera /* xeditor_tools::camera_state */, [this] { RenderViewportBody(); });
+#include <algorithm>
 #include "dependencies/toolbar.imgui/ximgui_toolbar.h"
 #include "dependencies/xeditor/include/xeditor/hint.h"
 #include "dependencies/xeditor_tools/src/xeditor_tools_camera.h"
@@ -97,6 +98,7 @@ namespace xeditor
             ximgui::toolbar::RenderToolbarHost(m_Host, Avail, [&](const char*, ximgui::toolbar::axis Axis)
             {
                 const bool bHorizontal = Axis == ximgui::toolbar::axis::Horizontal;
+                const float X0 = ImGui::GetCursorScreenPos().x, Pad = X0 - ImGui::GetWindowPos().x;
                 if (Lead(bHorizontal) && bHorizontal) ImGui::SameLine();      // (Lead returns whether it drew anything)
                 CameraButtons(Camera, Axis);
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2.0f, ImGui::GetStyle().ItemSpacing.y));
@@ -104,6 +106,8 @@ namespace xeditor
                 else ImGui::Separator();
                 Extra(bHorizontal, bHorizontal ? kHeight - 4.0f : 28.0f);
                 ImGui::PopStyleVar();
+                // the bar is as long as what it holds (a hand-set width clipped the gizmo's buttons once the Edit Mode came first - Tomas 2026-11-30)
+                if (bHorizontal && !m_Host.m_Items.empty()) m_Host.m_Items[0].m_HorizontalSize.x = std::max(m_Host.m_Items[0].m_HorizontalSize.x, ImGui::GetItemRectMax().x - X0 + 2.0f * Pad);
             }, std::forward<BODY>(Body));
         }
     };

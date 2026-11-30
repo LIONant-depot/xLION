@@ -7,6 +7,7 @@
 // color LevelEditor's Level Editor menu bar uses (official editor theme). Host windows must pass
 // ImGuiWindowFlags_MenuBar to ImGui::Begin. Hosts must also PushStyleVar(WindowPadding, 0) around Begin/End like LevelEditor's Level Editor, or a hairline gap appears under the menu bar.
 // Feedback colors/layout follow xresource_editor's Compile + Feedback strip.
+#include <algorithm>
 #include <functional>
 #include <span>
 #include "dependencies/xundo/source/xundo_system.h"
@@ -145,10 +146,11 @@ namespace xeditor
     // The Edit Mode drop-down (R197, Tomas 2026-11-30): on the toolbar of the view where the editing happens (the Skeleton Viewport's), never a
     // row of its own (vertical space) and never buttons (one mode at a time). What a mode shows is decided by the mode, never by which panel or tab
     // is showing (tabs move). Returns true when the mode changed. Every editor with modes uses this.
-    inline bool EditModeCombo(std::span<const char* const> Modes, std::span<const char* const> Help, int& Mode, float Width = 120.0f) noexcept
+    inline bool EditModeCombo(std::span<const char* const> Modes, std::span<const char* const> Help, int& Mode, float Width = 0.0f) noexcept
     {
         if (Modes.empty() || Mode < 0 || Mode >= int(Modes.size())) return false;
         bool bChanged = false;
+        if (Width <= 0) { for (const auto* p : Modes) Width = std::max(Width, ImGui::CalcTextSize(p).x); Width += ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 2; }     // (0: as wide as the longest mode)
         ImGui::SetNextItemWidth(Width);
         if (ImGui::BeginCombo("##EditMode", Modes[std::size_t(Mode)]))
         {

@@ -669,7 +669,7 @@ namespace xeditor
         virtual std::span<const char* const> EditModes()     const noexcept { return {}; }
         virtual std::span<const char* const> EditModeHelp()  const noexcept { return {}; }
         virtual void OnEditMode(int /*From*/, int /*To*/) noexcept {}
-        bool EditModeCombo(float Width = 120.0f) noexcept { int M = m_EditMode; if (!xeditor::EditModeCombo(EditModes(), EditModeHelp(), M, Width)) return false; SetEditMode(M); return true; }     // (put it on the editing view's toolbar)
+        bool EditModeCombo(float Width = 0.0f) noexcept { int M = m_EditMode; if (!xeditor::EditModeCombo(EditModes(), EditModeHelp(), M, Width)) return false; SetEditMode(M); return true; }     // (put it on the editing view's toolbar)
         void SetEditMode(int Mode) noexcept { if (Mode == m_EditMode || Mode < 0 || Mode >= int(EditModes().size())) return; const int From = m_EditMode; m_EditMode = Mode; OnEditMode(From, Mode); }
         std::string EditModeCommand(const std::string& Want) noexcept
         {
