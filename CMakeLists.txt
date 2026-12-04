@@ -543,7 +543,7 @@ set(XLION_PLUGIN_INCLUDES
 )
 
 add_executable(${TARGET_PROJECT} ${XLION_SOURCES})
-target_include_directories(${TARGET_PROJECT} PRIVATE "${CMAKE_SOURCE_DIR}" ${XLION_PLUGIN_INCLUDES})
+target_include_directories(${TARGET_PROJECT} PRIVATE "${CMAKE_SOURCE_DIR}" ${XLION_PLUGIN_INCLUDES} "${CMAKE_SOURCE_DIR}/dependencies/box3d/include")     # (box3d: the level editor reads the CharacterController component, whose header includes box3d.h)
 # Target-wide (not per-file): imgui-node-editor's own internal headers try to enable this
 # themselves before their own <imgui.h> include, but that didn't reliably activate imgui.h's
 # operators for every TU that needed them here - defining it target-wide plus the
@@ -565,7 +565,7 @@ target_compile_definitions(${TARGET_PROJECT} PRIVATE EDITOR XLION_EDITOR IMGUI_D
 # library to link against yet - see the port's own plan notes on why that split is deferred.
 # Still an Editor build (see XLION_EDITOR/XLION_GAME comment above) - Headless is orthogonal.
 add_executable(xLION_Headless ${XLION_HEADLESS_SOURCES})
-target_include_directories(xLION_Headless PRIVATE "${CMAKE_SOURCE_DIR}" ${XLION_PLUGIN_INCLUDES})
+target_include_directories(xLION_Headless PRIVATE "${CMAKE_SOURCE_DIR}" ${XLION_PLUGIN_INCLUDES} "${CMAKE_SOURCE_DIR}/dependencies/box3d/include")     # (box3d: the level editor reads the CharacterController component, whose header includes box3d.h)
 target_compile_definitions(xLION_Headless PRIVATE EDITOR XLION_EDITOR IMGUI_DEFINE_MATH_OPERATORS NOMINMAX)
 
 if(XECS_BUILD_SHARED_LIBRARY)
