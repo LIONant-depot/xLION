@@ -595,10 +595,11 @@ namespace xeditor
     {
         // Where a panel docks: left column (a second panel there docks below the first), the middle (a second one docks below), right column,
         // or bottom_wide: a strip along the whole bottom, under the side columns too (a timeline).
-        enum class dock { left, left_bottom, center, bottom, right, bottom_wide };
+        enum class dock { left, left_bottom, center, bottom, right, bottom_wide, right_bottom };
 
         // Bump in an editor when its default layout changes: the saved layout of the old version is not reused (the dock space is built again)
         virtual int LayoutVersion() const noexcept { return 0; }
+        virtual float LeftDockRatio() const noexcept { return 0.25f; }     // the left column's share of the width (an editor whose main panel is on the left takes more)
 
         struct panel
         {
@@ -787,6 +788,7 @@ namespace xeditor
             };
             if (const ImGuiID Id = DockOf(P.m_Where); Id) return Id;
             if (P.m_Where == dock::left_bottom) return DockOf(dock::left);
+            if (P.m_Where == dock::right_bottom) return DockOf(dock::right);
             if (P.m_Where == dock::bottom || P.m_Where == dock::bottom_wide) return DockOf(dock::bottom) ? DockOf(dock::bottom) : DockOf(dock::center);
             return 0;
         }
@@ -799,12 +801,13 @@ namespace xeditor
             {
                 ImGui::DockBuilderAddNode(DockId, ImGuiDockNodeFlags_DockSpace);
                 ImGui::DockBuilderSetNodeSize(DockId, ImGui::GetContentRegionAvail());
-                ImGuiID Left = 0, LeftBottom = 0, Right = 0, Center = DockId, Bottom = 0, BottomWide = 0;
+                ImGuiID Left = 0, LeftBottom = 0, Right = 0, RightBottom = 0, Center = DockId, Bottom = 0, BottomWide = 0;
                 if (UsesDock(dock::bottom_wide)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Down, 0.32f, &BottomWide, &Rest); Center = Rest; }    // first: under everything
-                if (UsesDock(dock::left))  { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Left, 0.25f, &Left, &Rest); Center = Rest; }
+                if (UsesDock(dock::left))  { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Left, LeftDockRatio(), &Left, &Rest); Center = Rest; }
                 if (UsesDock(dock::right)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Right, 0.35f, &Right, &Rest); Center = Rest; }
                 if (UsesDock(dock::bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Down, 0.3f, &Bottom, &Rest); Center = Rest; }
                 if (UsesDock(dock::left_bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Left, ImGuiDir_Down, 0.5f, &LeftBottom, &Rest); Left = Rest; }
+                if (UsesDock(dock::right_bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Right, ImGuiDir_Down, 0.5f, &RightBottom, &Rest); Right = Rest; }
                 for (auto& P : m_Panels)
                 {
                     ImGuiID Id = Center;
@@ -813,6 +816,7 @@ namespace xeditor
                     case dock::left:        Id = Left;       break;
                     case dock::left_bottom: Id = LeftBottom; break;
                     case dock::right:       Id = Right;      break;
+                    case dock::right_bottom: Id = RightBottom; break;
                     case dock::bottom:      Id = Bottom;     break;
                     case dock::bottom_wide: Id = BottomWide; break;
                     case dock::center:      break;
