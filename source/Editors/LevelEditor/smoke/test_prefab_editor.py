@@ -476,17 +476,25 @@ def test_a_prefab_that_names_no_game_opens_under_the_game_of_the_level_in_memory
     ed = lv.ed
     level_game = re.search(r"^Game=(\S+)", ed.cmd(f"GetLevelGame -Level {lv.guid}"), re.M)[1]
     prefab = "6325BCD600D8F273"
-    assert "Source=none" in ed.cmd(f"GetPrefabGame -Prefab {prefab}"), "the example prefab names no Game (this test comes before the one that gives every example prefab one)"
-    before = _entity_files(prefab)
-    p = opened(prefab, "Player Red")
-    assert len(p.entities()) >= 1, "the entities of the prefab load: the Level's Game provides their modules"
-    got = ed.cmd(f"GetPrefabGame -Prefab {prefab}")
-    assert "Source=none" in got and f"Using={level_game}" in got and "UsingFrom=the Level" in got, got
-    described = p.cmd("DescribePrefab")
-    assert f"Game={level_game}" in described and "GameFrom=the Level" in described and "CanRun=true" in described, described
-    assert _entity_files(prefab) == before and re.search(r"^Game=\(none\)", got, re.M), "nothing was written into the prefab"
-    p.close()
-    assert "Using=" not in ed.cmd(f"GetPrefabGame -Prefab {prefab}"), "the Game in use is forgotten when its editor closes"
+    # (the project's example prefabs name a Game now, and SetPrefabGame refuses "none" for a prefab that needs a module: a Game-less
+    # prefab is old data on disk - made here the way test_a_prefab_that_did_not_load_whole_is_never_written edits its descriptor, then put back)
+    descriptor = _guid_folder("Prefab", prefab) / "Descriptor.txt"
+    text = descriptor.read_bytes()
+    descriptor.write_bytes(re.sub(rb'("Prefab/Game"\s+;full_guid #)[0-9A-F]+', rb"\g<1>0", text))
+    try:
+        assert "Source=none" in ed.cmd(f"GetPrefabGame -Prefab {prefab}"), "the prefab names no Game"
+        before = _entity_files(prefab)
+        p = opened(prefab, "Player Red")
+        assert len(p.entities()) >= 1, "the entities of the prefab load: the Level's Game provides their modules"
+        got = ed.cmd(f"GetPrefabGame -Prefab {prefab}")
+        assert "Source=none" in got and f"Using={level_game}" in got and "UsingFrom=the Level" in got, got
+        described = p.cmd("DescribePrefab")
+        assert f"Game={level_game}" in described and "GameFrom=the Level" in described and "CanRun=true" in described, described
+        assert _entity_files(prefab) == before and re.search(r"^Game=\(none\)", got, re.M), "nothing was written into the prefab"
+        p.close()
+        assert "Using=" not in ed.cmd(f"GetPrefabGame -Prefab {prefab}"), "the Game in use is forgotten when its editor closes"
+    finally:
+        descriptor.write_bytes(text)
 
 
 def test_a_prefab_made_in_a_level_plays_with_the_game_of_that_level(game_level, game_level_files_restored):
