@@ -560,7 +560,7 @@ def test_a_prefab_that_did_not_load_whole_is_never_written(game_level, game_leve
     descriptor = _guid_folder("Prefab", prefab) / "Descriptor.txt"
     text = descriptor.read_text()
     assert re.search(r'"Prefab/Game"\s+;full_guid #[0-9A-F]+ ', text), "the prefab names the Game of the Level it was made in"
-    descriptor.write_text(re.sub(r'("Prefab/Game"\s+;full_guid #)[0-9A-F]+', r"\g<1>1234567812345678", text))         # a Game that is not in the project: no module of it loads
+    descriptor.write_text(re.sub(r'("Prefab/Game"\s+;full_guid #)[0-9A-F]+', r"\g<1>1234567812345679", text))         # a Game that is not in the project: no module of it loads (odd: an even guid reads as unassigned, xproperty af1028a)
     files = _prefab_files(prefab)
 
     p = opened(prefab, name)
