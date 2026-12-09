@@ -25,10 +25,18 @@ def generated(type_name: str, owner: str) -> list[str]:
     return found
 
 
-def wait_idle(editor, timeout=180):
-    deadline = time.time() + timeout
+def wait_idle(editor, timeout=180, settle=3.0):
+    """Nothing compiles or waits, and the queue's run is over (IsCompiling=false), for settle seconds in a row: the package compiles before its
+    skeleton is made, fails, and is retried when the run ends - in between the queue reads Compiling=0 Waiting=0 with IsCompiling=true
+    (the package had no log yet, 2026-12-09)."""
+    deadline, since = time.time() + timeout, None
     time.sleep(1)
-    while time.time() < deadline and "Compiling=0 Waiting=0" not in editor.cmd("CompileStatus"):
+    while time.time() < deadline:
+        status = editor.cmd("CompileStatus")
+        if "Compiling=0 Waiting=0" not in status or "IsCompiling=false" not in status:
+            since = None
+        elif time.time() - (since := since or time.time()) >= settle:
+            return
         time.sleep(0.5)
 
 
