@@ -420,7 +420,8 @@ def test_4_insert_tint_into_one_branch(cv):
     cv.type("Multiply")
     cv.key(0x0D)                                           # Enter: the first entry -> the port chooser
     gestures += 1
-    cv.click_img(1015, 158)                                # the chooser's A(4)
+    cv.ed.click(rx + 135, ry + 9)                          # the chooser's A(4): the chooser opens where the route was clicked (a fixed
+                                                           # 1015,158 in the image missed it once the steps were laid out further left, 2026-12)
     cv.ed._frames(6)
     gestures += 1
     after = cv.stack()
