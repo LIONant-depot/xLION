@@ -431,6 +431,10 @@ class Editor:
                 quiet = time.monotonic() - max(size_at, st["at"])
                 if quiet < self.IDLE_S:
                     continue
+                # a compiler of its own still running is work, not idleness (a cold workspace: a skin and its animations compile for minutes
+                # without a log line - the watch killed that editor mid-compile, B2); up to 3 x IDLE_S, so a compiler that hangs still ends it
+                if quiet < 3 * self.IDLE_S and any(p["parent"] == proc.pid for p in compiler_processes()):
+                    continue
                 st["tripped"] = f"IDLE {self.IDLE_S / 60:g} min: {st['last']}"
                 print(f"(harness: {st['tripped']} - the log and the commands were quiet for {quiet:.0f} s; stopping editor pid {proc.pid})", flush=True)
                 try:
