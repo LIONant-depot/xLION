@@ -300,7 +300,7 @@ class Editor:
         if killed:
             self.proc.kill()
             self.wait_dead(timeout=60)      # a kill that lands while the core is written is only seen when the dump ends
-        if graceful and not killed and self.proc.returncode is not None and self.proc.returncode < 0:
+        if graceful and not killed and self.proc is not None and self.proc.returncode is not None and self.proc.returncode < 0:      # (proc None: start() refused before launching)
             sig = signal.Signals(-self.proc.returncode).name
             print(f"[harness] the editor died of {sig} while exiting (launch {self.launches}): see LevelEditor.problems.log / {self.log_dir}", file=sys.stderr)
 
@@ -508,7 +508,7 @@ class Editor:
                 # it is killed, this test fails with the reason, and the next one starts a fresh editor.
                 self._dump_hang_stacks()
                 self.proc.kill()
-                self.proc.wait(timeout=10)
+                self.wait_dead(timeout=60)      # (as stop(): a killed Debug editor took over 10 s to go, the wait raised and left it running - the next launch exited 1 and the next test found the pipe taken: test_logs' cold cascade, B2 2026-12-09)
                 raise EditorCrashed(f"editor did not answer {line!r} within {timeout}s (hung): killed, the next test gets a new one") from e
             raise
         finally:
