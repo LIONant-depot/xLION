@@ -9,10 +9,11 @@ The editor's own state (what the Level Tree's power and eye set; not in the Add 
 Seen here through the labels of the Text component: DescribeTextDraw says how many the last draw of the editor's viewport (the scene view) sent.
 """
 import re
+import time
 
 import pytest
 
-from harness import REPO, PROJECT
+from harness import REPO, PROJECT, compile_snapshot
 from test_text_render import draw, quiet, labels      # noqa: F401  (fixtures)
 
 PROJECT = PROJECT
@@ -45,8 +46,11 @@ def test_the_tags_are_there_and_the_kinds_are_told(level):
 def test_the_tag_stops_the_drawing_and_removing_it_brings_it_back(quiet, labels, tag, what):
     level = quiet
     t = labels("Hello")
-    if draw(level, 1)["Labels"] != 1:       # a cold workspace: the font waits behind the project's first compile (failed cold, passed warm: logs/land/flaky.txt 2026-12-08)
-        level.ed.wait_compile_idle(timeout=900)
+    # a cold workspace: the font waits behind the project's first compile (failed cold, passed warm: logs/land/flaky.txt 2026-12-08) - drawn
+    # again as long as the project compiles: wait_compile_idle gave up after 120 s unchanged while the Bistro exterior geom compiled (860 s), 2026-12-09
+    deadline = time.time() + 1800
+    while draw(level, 1)["Labels"] != 1 and not compile_snapshot(level.ed)["idle_own"] and time.time() < deadline:
+        pass
     assert draw(level, 1)["Labels"] == 1
     guid, _ = component(level, tag)
 

@@ -17,12 +17,23 @@ def _state(editor) -> str:
     return re.search(r"state: ([^\n]*)", editor.cmd(f"ResourceEditorCommand -Asset {FONT} -Cmd CompileStatus"))[1]
 
 
+def _later(editor, state, deadline, seconds=60):
+    """The deadline of a wait, put off while the font is queued behind compiles that run: on a cold workspace (compilers rebuilt) every
+    resource compiles again, every worker can be busy for minutes and resources queue as what they depend on is made - the font waited past
+    60 s in three lands (2026-12-08/09, B2); neither idle (the Bistro exterior geom alone takes 860 s) nor an empty queue (it fills again) is
+    a moment to wait for. Queued while nothing else compiles is what the test catches."""
+    if state.startswith("queued") and parse_compile_status(editor.cmd("CompileStatus")).get("Compiling", 0):
+        return time.time() + seconds
+    return deadline
+
+
 def _wait(editor, done, seconds=60):
-    deadline = time.time() + seconds
-    while time.time() < deadline:
+    deadline, cap = time.time() + seconds, time.time() + 1800
+    while time.time() < min(deadline, cap):
         state = _state(editor)
         if done(state):
             return state
+        deadline = _later(editor, state, deadline, seconds)
         time.sleep(0.05)
     pytest.fail(f"the state never became what the test waits for (last: {_state(editor)})")
 
@@ -32,14 +43,7 @@ def font_editor(editor):
     lib = editor.libraries()[0][0]
     editor.ok(f"OpenResourceEditor -Asset {FONT} -Library {lib}", timeout=30)
     editor.cmd("CompilePause -State false")
-    # whatever the startup scan left: on a cold workspace (compilers rebuilt) every resource compiles again and the font waited behind them
-    # past the 60 s below ("last: queued", land 2026-12-09, B2) - the queue drained to the workers first. Not idle: the Bistro exterior geom
-    # alone compiles 860 s cold and the font has a worker of its own once nothing waits (idle gave up at 120 s unchanged, second land 2026-12-09)
-    deadline = time.time() + 1800
-    while (waiting := parse_compile_status(editor.cmd("CompileStatus")).get("Waiting", 0)) and time.time() < deadline:
-        time.sleep(2)
-    assert not waiting, f"the startup compiles still wait after 30 min: {waiting}"
-    _wait(editor, lambda s: not s.startswith(("queued", "compiling")))
+    _wait(editor, lambda s: not s.startswith(("queued", "compiling")))        # whatever the startup scan left
     yield lib
     editor.cmd("CompilePause -State false")
     editor.cmd(f"CloseResourceEditor -Asset {FONT}")
@@ -49,13 +53,14 @@ def test_compile_makes_an_order_at_once_and_it_is_over_only_when_what_it_made_is
     reply = editor.cmd(f"ResourceEditorCommand -Asset {FONT} -Cmd Compile")
     assert re.search(r"compile queued \(order \d+\)", reply), reply
     seen = []
-    deadline = time.time() + 60
-    while time.time() < deadline:
+    deadline, cap = time.time() + 60, time.time() + 1800
+    while time.time() < min(deadline, cap):
         state = _state(editor)
         if not seen or seen[-1] != state:
             seen.append(state)
         if state.startswith(("success", "failed", "cancelled")):
             break
+        deadline = _later(editor, state, deadline)
         time.sleep(0.01)
     assert seen[0].startswith(("queued", "compiling")), f"the editor knew of the compile when it was asked for: {seen}"
     assert seen[-1].startswith("success"), seen
