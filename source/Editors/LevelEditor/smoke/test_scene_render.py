@@ -23,6 +23,30 @@ def scene(level, until, timeout: float = 60.0) -> dict:
         time.sleep(0.25)
 
 
+def settled(level, timeout: float = 60.0) -> dict:
+    """The numbers once the Level's own resources are loaded: ConstantSlots, Drawn and Waiting unchanged for 3 s. A material instance loads
+    the first time it is asked for: the session's Level (AnimDemo, levels()[0]) shows 93 constant slots when it first has meshes and 5 after."""
+    deadline, last, since = time.time() + timeout, None, time.time()
+    while True:
+        got = scene(level, lambda g: "Meshes" in g, timeout=20)
+        now = (got.get("ConstantSlots"), got.get("Drawn"), got.get("Waiting"))
+        if now != last:
+            last, since = now, time.time()
+        elif time.time() - since >= 3 or time.time() > deadline:
+            return got
+        time.sleep(0.25)
+
+
+def gi_environment(level, eid: str) -> tuple[str, str]:
+    """(scene, entity) of the Environment the render reads: the first one (xlionrender_system.h: SetEnvironment of the first it finds) - the
+    Level's own when it has one (AnimDemo does: an Environment added next to it was never read, GIMeshes 0 since 2026-12-04), else a new one."""
+    for scene_guid, _ in level.scenes:
+        for e in level.entities(scene_guid):
+            if re.search(r"\[\w{16}\] Environment\b", level.describe(e, scene_guid)):
+                return scene_guid, e
+    return level.scene, entity(level, eid, "Transform,Environment")
+
+
 @pytest.fixture
 def made(level):
     """The entities a test makes, undone after: the Level is left as it was found, nothing was saved."""
@@ -67,7 +91,7 @@ def entity(level, eid: str, components: str) -> str:
 
 def test_a_mesh_its_materials_and_the_lights_are_rendered(made):
     level = made
-    before = scene(level, lambda g: "Meshes" in g, timeout=20)
+    before = settled(level)
     assert "Meshes" in before, level.cmd("DescribeScene")
 
     e = entity(level, "5CE00001", "Transform,Mesh")
@@ -96,7 +120,7 @@ def test_a_click_picks_the_mesh_drawn_under_it(made):
     e = entity(level, "5CE00051", "Transform,Mesh")
     level.ok(f'SetProperty -Scene {level.scene} -Id {e} -Component Mesh -Path Mesh/Geom -After "{POLICE_STATION}"')
     entity(level, "5CE00052", "Transform,LightSun")
-    level.ok("SetCamera -Mode orbit -Yaw 30 -Pitch -25 -Distance 45 -Target 0,3,0")
+    assert level.cmd("SetCamera -Mode orbit -Yaw 30 -Pitch -25 -Distance 45 -Target 0,3,0") == "SetCamera: done"     # (a query-style reply, not an edit's empty one: C105, ws3 5e03492 never landed)
     got = scene(level, lambda g: g.get("Drawn") == before["Drawn"] + 1 and g.get("ViewW", 0) > 0, timeout=90)
     assert got.get("ViewW", 0) > 0, got
     time.sleep(1.0)                                                         # (a few frames with the camera there)
@@ -112,6 +136,24 @@ def test_a_mesh_without_a_geometry_is_not_drawn_and_nothing_breaks(made):
     assert got["Meshes"] == before["Meshes"] + 1 and got["Drawn"] == before["Drawn"] and got["Waiting"] == before["Waiting"] + 1, got
 
 
+# (before the surfel GI's tests: their editor is module-scoped and holds the command pipe until the module ends - this test, after them,
+# found the session's editor unable to come back: "an editor is already running and owns the command pipe", 2026-12-08/09)
+def test_a_mesh_is_picked_by_its_bounds(made):
+    """A click on a Mesh selects it: the ray against the box of its geometry, placed by the entity (moved here, so nothing else is in the way)."""
+    level = made
+    e = entity(level, "5CE00031", "Transform,Mesh")
+    level.ok(f'SetProperty -Scene {level.scene} -Id {e} -Component Mesh -Path Mesh/Geom -After "{POLICE_STATION}"')
+    level.ok(f"SetProperty -Scene {level.scene} -Id {e} -Component Transform -Path Transform/Position/Y -After 1000")
+    scene(level, lambda g: g.get("Drawn", 0) >= 1, timeout=60)       # the geometry is loaded
+    deadline = time.time() + 20
+    while True:
+        hit = level.cmd("PickRay -Origin -26,995,-200 -Dir 0,0,1")
+        if "hit" in hit or time.time() > deadline: break
+        time.sleep(0.25)
+    assert f"Id={e}" in hit, hit
+    assert "nothing" in level.cmd("PickRay -Origin -26,995,-200 -Dir 0,0,-1"), "a ray pointing away hits nothing"
+
+
 @pytest.mark.no_editor
 def test_gi_bakes_the_surfels_of_the_meshes_and_holds_its_ray_budget(surfel_made):
     """An Environment with GI on: the Police Station's surfels (baked by its GeomStatic compiler, saved in the geometry) are loaded, and the
@@ -123,9 +165,9 @@ def test_gi_bakes_the_surfels_of_the_meshes_and_holds_its_ray_budget(surfel_made
     e = entity(level, "5CE00021", "Transform,Mesh")
     level.ok(f'SetProperty -Scene {level.scene} -Id {e} -Component Mesh -Path Mesh/Geom -After "{POLICE_STATION}"')
     entity(level, "5CE00022", "Transform,LightSun")
-    env = entity(level, "5CE00023", "Transform,Environment")
-    level.ok(f"SetProperty -Scene {level.scene} -Id {env} -Component Environment -Path Environment/GI -After true")
-    level.ok(f"SetProperty -Scene {level.scene} -Id {env} -Component Environment -Path Environment/GIRayBudget -After 4096")
+    env_scene, env = gi_environment(level, "5CE00023")
+    level.ok(f"SetProperty -Scene {env_scene} -Id {env} -Component Environment -Path Environment/GI -After true")
+    level.ok(f"SetProperty -Scene {env_scene} -Id {env} -Component Environment -Path Environment/GIRayBudget -After 4096")
     got = scene(level, lambda g: g.get("GIMeshes", 0) >= 1 and g.get("GIRays", 0) > 0 and g.get("GIUpdated", 0) > 0, timeout=90)
     assert got.get("GIMeshes", 0) >= 1, got
     assert got.get("GIUpdated", 0) > 0, got
@@ -141,8 +183,8 @@ def test_gi_survives_flying_far_and_back(surfel_made):
     e = entity(level, "5CE00041", "Transform,Mesh")
     level.ok(f'SetProperty -Scene {level.scene} -Id {e} -Component Mesh -Path Mesh/Geom -After "{POLICE_STATION}"')
     entity(level, "5CE00042", "Transform,LightSun")
-    env = entity(level, "5CE00043", "Transform,Environment")
-    level.ok(f"SetProperty -Scene {level.scene} -Id {env} -Component Environment -Path Environment/GI -After true")
+    env_scene, env = gi_environment(level, "5CE00043")
+    level.ok(f"SetProperty -Scene {env_scene} -Id {env} -Component Environment -Path Environment/GI -After true")
     scene(level, lambda g: g.get("GIMeshes", 0) >= 1, timeout=90)
     for distance, seconds in ((20, 15), (250, 8), (20, 8), (250, 6), (20, 6)):
         assert level.cmd(f"SetCamera -Target 0,0,0 -Distance {distance}") == "SetCamera: done"
@@ -151,19 +193,3 @@ def test_gi_survives_flying_far_and_back(surfel_made):
             got = scene(level, lambda g: "GIBad" in g, timeout=5)
             assert got.get("GIBad", -1) == 0, f"surfels went bad at distance {distance}: {got}"
             time.sleep(0.5)
-
-
-def test_a_mesh_is_picked_by_its_bounds(made):
-    """A click on a Mesh selects it: the ray against the box of its geometry, placed by the entity (moved here, so nothing else is in the way)."""
-    level = made
-    e = entity(level, "5CE00031", "Transform,Mesh")
-    level.ok(f'SetProperty -Scene {level.scene} -Id {e} -Component Mesh -Path Mesh/Geom -After "{POLICE_STATION}"')
-    level.ok(f"SetProperty -Scene {level.scene} -Id {e} -Component Transform -Path Transform/Position/Y -After 1000")
-    scene(level, lambda g: g.get("Drawn", 0) >= 1, timeout=60)       # the geometry is loaded
-    deadline = time.time() + 20
-    while True:
-        hit = level.cmd("PickRay -Origin -26,995,-200 -Dir 0,0,1")
-        if "hit" in hit or time.time() > deadline: break
-        time.sleep(0.25)
-    assert f"Id={e}" in hit, hit
-    assert "nothing" in level.cmd("PickRay -Origin -26,995,-200 -Dir 0,0,-1"), "a ray pointing away hits nothing"
