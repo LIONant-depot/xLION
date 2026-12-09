@@ -32,7 +32,10 @@ def font_editor(editor):
     lib = editor.libraries()[0][0]
     editor.ok(f"OpenResourceEditor -Asset {FONT} -Library {lib}", timeout=30)
     editor.cmd("CompilePause -State false")
-    _wait(editor, lambda s: not s.startswith(("queued", "compiling")))          # whatever the startup scan left
+    # whatever the startup scan left: on a cold workspace (compilers rebuilt) every resource compiles again and the font waited behind them
+    # past the 60 s below ("last: queued", land 2026-12-09, B2) - the queue drained first, however long it is, while it moves
+    assert editor.wait_compile_idle()["idle_own"], "the startup compiles never finished"
+    _wait(editor, lambda s: not s.startswith(("queued", "compiling")))
     yield lib
     editor.cmd("CompilePause -State false")
     editor.cmd(f"CloseResourceEditor -Asset {FONT}")
