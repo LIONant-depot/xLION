@@ -8,6 +8,8 @@ import re
 
 import pytest
 
+from harness import PROJECT
+
 NOT_A_RESOURCE = "00000000000000010000000000000001"
 
 
@@ -93,7 +95,7 @@ def test_the_hint_of_a_reference_is_the_whole_path_of_the_resource(editor):
     parts = path.split(" > ")
     assert len(parts) >= 2, f"the library and the name at least: {path}"
     assert parts[-1] == name, f"the path ends with the name of the resource: {path}"
-    assert parts[0] == "example", f"and starts with the library: {path}"
+    assert parts[0] == PROJECT.stem, f"and starts with the library (the project's: SmokeTests since 2026-11-19, it said example): {path}"
 
 
 def test_the_path_of_a_resource_that_is_not_there_is_refused(editor):

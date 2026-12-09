@@ -10,6 +10,8 @@ import time
 
 import pytest
 
+from harness import PROJECT
+
 ASSETS_TAB = "1"
 
 
@@ -75,12 +77,28 @@ def test_the_dependents_of_a_file_that_is_not_there_are_refused(editor):
     assert "required option" in editor.cmd("ListAssetDependents")
 
 
+def made_from(editor, type_name: str, source: str) -> tuple[str, str] | None:
+    """(guid, name) of a resource of type_name whose descriptor imports source - not the first of its type (find_asset): in SmokeTests the first
+    Skeleton is CMUSkeleton, made from another file (red on main since 2026-12-04)."""
+    want, lib, queue = '"' + source.replace("/", "\\\\") + '"', editor.libraries()[0][0], [None]
+    while queue:
+        for guid, typ, name in editor.list_assets(lib, queue.pop(0)):
+            if typ == "Folder" and name != "Trash":
+                queue.append(guid)
+            elif typ == type_name:
+                v = int(guid[:16], 16)
+                d = PROJECT / "Descriptors" / type_name / f"{v & 0xFF:02X}" / f"{(v >> 8) & 0xFF:02X}" / f"{v:X}.desc" / "Descriptor.txt"
+                if d.is_file() and want in d.read_text(errors="replace"):
+                    return guid, name
+    return None
+
+
 def test_the_skeleton_the_skin_and_the_animations_of_a_file_are_its_dependents(editor):
     """The compilers of a skeleton, a skin and an animation package register their source file as a dependency (the way the texture and the static geometry always did): the file counts them
     and lists them in the Assets tab. A resource compiled before that has no dependency file until it is compiled again, so each one is compiled here."""
     source = "Assets/WalkingSkin/Walking.fbx"
     for type_name in ("Skeleton", "GeomSkin", "AnimPackage"):
-        hit = editor.find_asset(type_name)
+        hit = made_from(editor, type_name, source)
         assert hit, f"the example project has a {type_name} made from {source}"
         guid, name = hit
         editor.cmd(f"OpenResourceEditor -Asset {guid}")

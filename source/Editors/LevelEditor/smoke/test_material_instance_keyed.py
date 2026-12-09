@@ -17,6 +17,8 @@ def _entries(text: str) -> dict:
 
 
 def test_upgrade_project_writes_material_instance_overrides_by_parameter_id(level):
+    # the file of the old form is made here: SmokeTests was seeded (2026-11-18) after UpgradeProject had written it by id (its one override back at place 0)
+    OLD.write_bytes(re.sub(rb"Overrides\[G:\d+\]", b"Overrides[G:0]", OLD.read_bytes()))
     before = OLD.read_text()
     old = _entries(before)
     assert 0 in old, "the file is of the old form (by place)"
