@@ -61,6 +61,7 @@ def test_save_all_saves_every_editor_that_has_something_pending(level, texture):
 
 
 def test_save_all_with_nothing_pending_says_so(texture):
+    texture.ed.cmd("SaveAll", allow_disk=True)      # nothing pending: what the session's earlier tests left is saved first (a land's one-editor run: "saved 1: Resource database")
     assert texture.ed.cmd("SaveAll", allow_disk=True) == "SaveAll: nothing was pending"
 
 
