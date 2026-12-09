@@ -30,7 +30,7 @@ def build(debug: bool, src: Path = SRC) -> Path:
     incs = " ".join(f'/I"{REPO / i}"' for i in INCLUDES)
     srcs = " ".join(f'"{s}"' for s in [src, *SOURCES[1:]])
     exe = out / f"{src.stem}.exe"
-    cmd = f'call "{VCVARS}" >nul 2>&1 && cl /nologo /std:c++20 /EHsc {flags} /DWIN32 /D_WINDOWS /DUNICODE /D_UNICODE {incs} {srcs} /Fe:"{exe}" /Fo:{out}/ /link advapi32.lib'
+    cmd = f'call "{VCVARS}" >nul 2>&1 && cl /nologo /std:c++20 /EHsc /bigobj {flags} /DWIN32 /D_WINDOWS /DUNICODE /D_UNICODE {incs} {srcs} /Fe:"{exe}" /Fo:{out}/ /link advapi32.lib'
     bat = out / "build.bat"                       # a batch file: cmd /c would mangle the nested quotes
     bat.write_text("@echo off\r\n" + cmd + "\r\n")
     r = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, cwd=out)
