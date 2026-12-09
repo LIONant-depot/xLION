@@ -1,7 +1,7 @@
 """A skin with ImportSkeletonAndAnimation on (GeomSkin/ImportSkeletonAndAnimation, the default) makes a virtual Skeleton and a virtual Anim Package of
 its model, like the imported materials, and its SkeletonRef and AnimationRef (read-only in the editor) are those two: the skin compiler binds its bones with the bone manifest it builds itself (xskeleton_merge.h, the
 Skeleton compiler's own code), since the skeleton compiles after it. Here the three compilers run in the pipeline's order on a project of
-their own (the example project's Walking.fbx): the skin binds without a compiled skeleton, the generated skeleton and package compile on
+their own (the tested project's Walking.fbx): the skin binds without a compiled skeleton, the generated skeleton and package compile on
 it, and a second compile makes the same resources. No editor: the
 read-only rows and the preview's animation (the AnimationRef) are drawn by the skin editor.
 (The compilers are their own executables: build plugins/xgeom_skin.plugin, xskeleton.plugin and xanim_package.plugin first when they changed.)
@@ -39,7 +39,7 @@ def folder(type_name: str, guid: str) -> str:
 @pytest.fixture
 def project(tmp_path):
     if not MODEL.exists():
-        pytest.fail(f"the example project's model is missing: {MODEL}")
+        pytest.fail(f"the model is missing from the tested project ({PROJECT.name}): {MODEL}")
     prj = tmp_path / "t.lionprj"
     (prj / "Assets/WalkingSkin").mkdir(parents=True)
     shutil.copy(MODEL, prj / "Assets/WalkingSkin/Walking.fbx")
@@ -246,7 +246,7 @@ LADY = PROJECT / "Assets/LadyNJ/lady.fbx"
 def test_a_952_bone_rig_compiles_with_palettes_deterministically(tmp_path):
     """lady.fbx: a shoulder vertex's bones lie 179 skeleton slots apart, more than the base offset reaches: its clusters use palettes."""
     if not LADY.exists():
-        pytest.fail(f"the example project's model is missing: {LADY}")
+        pytest.fail(f"the model is missing from the tested project ({PROJECT.name}): {LADY}")
     prj = tmp_path / "t.lionprj"
     (prj / "Assets/LadyNJ").mkdir(parents=True)
     shutil.copy(LADY, prj / "Assets/LadyNJ/lady.fbx")
