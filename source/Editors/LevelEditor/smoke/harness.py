@@ -238,6 +238,9 @@ class Editor:
     def start(self, ready_timeout: float = 120.0) -> None:
         if not self.exe.is_file():
             raise FileNotFoundError(f"editor exe not found: {self.exe} (build xLION or pass --exe)")
+        # A new launch, a new idle watch: the trip of the editor the watch killed stays with that editor (it raised EditorCrashed from the probe
+        # below, so one hung command failed every later test in setup - test_script_module_compiler, test_visual_studio: logs/land/flaky.txt, B2)
+        self._idle = None
         # The pipe admits one server. If something already answers on it, it is somebody's editor (maybe a person's, with unsaved work):
         # the tests must not drive it by accident. Close it, or run the suite when no editor is open.
         try:

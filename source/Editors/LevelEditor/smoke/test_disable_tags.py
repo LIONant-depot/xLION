@@ -45,6 +45,8 @@ def test_the_tags_are_there_and_the_kinds_are_told(level):
 def test_the_tag_stops_the_drawing_and_removing_it_brings_it_back(quiet, labels, tag, what):
     level = quiet
     t = labels("Hello")
+    if draw(level, 1)["Labels"] != 1:       # a cold workspace: the font waits behind the project's first compile (failed cold, passed warm: logs/land/flaky.txt 2026-12-08)
+        level.ed.wait_compile_idle(timeout=900)
     assert draw(level, 1)["Labels"] == 1
     guid, _ = component(level, tag)
 
