@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from harness import quote
+from harness import parse_compile_status, quote
 
 FONT = "5549D8C8E92200013285CB58BB79E1AD"          # Arial, MTSDF (Descriptors/Font/01/00)
 
@@ -33,8 +33,12 @@ def font_editor(editor):
     editor.ok(f"OpenResourceEditor -Asset {FONT} -Library {lib}", timeout=30)
     editor.cmd("CompilePause -State false")
     # whatever the startup scan left: on a cold workspace (compilers rebuilt) every resource compiles again and the font waited behind them
-    # past the 60 s below ("last: queued", land 2026-12-09, B2) - the queue drained first, however long it is, while it moves
-    assert editor.wait_compile_idle()["idle_own"], "the startup compiles never finished"
+    # past the 60 s below ("last: queued", land 2026-12-09, B2) - the queue drained to the workers first. Not idle: the Bistro exterior geom
+    # alone compiles 860 s cold and the font has a worker of its own once nothing waits (idle gave up at 120 s unchanged, second land 2026-12-09)
+    deadline = time.time() + 1800
+    while (waiting := parse_compile_status(editor.cmd("CompileStatus")).get("Waiting", 0)) and time.time() < deadline:
+        time.sleep(2)
+    assert not waiting, f"the startup compiles still wait after 30 min: {waiting}"
     _wait(editor, lambda s: not s.startswith(("queued", "compiling")))
     yield lib
     editor.cmd("CompilePause -State false")
