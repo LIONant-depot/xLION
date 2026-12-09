@@ -70,11 +70,12 @@ def test_a_waiting_order_is_cancelled_out_of_the_queue_and_the_resource_compiles
     editor.cmd("CompilePause -State true")
     editor.cmd(f"ResourceEditorCommand -Asset {FONT} -Cmd Compile")
     assert _state(editor).startswith("queued"), "paused: the order waits"
-    assert int(re.search(r"Waiting=(\d+)", editor.cmd("CompileStatus"))[1]) >= 1, "it is in the queue"
+    # (the font by its guid among the waiting: on a cold workspace hundreds of other resources wait too - Waiting=270, 2026-12-09)
+    assert f"guid={FONT[:16]}" in editor.cmd("CompileStatus"), "it is in the queue"
 
     assert "cancelling" in editor.cmd(f"ResourceEditorCommand -Asset {FONT} -Cmd CancelCompile")
     assert _state(editor).startswith("cancelled"), "the order ended as cancelled without a worker"
-    assert "Waiting=0" in editor.cmd("CompileStatus"), "it left the queue"
+    assert f"guid={FONT[:16]}" not in editor.cmd("CompileStatus"), "it left the queue"
     assert "no compile is running" in editor.cmd(f"ResourceEditorCommand -Asset {FONT} -Cmd CancelCompile"), "a second cancel finds no order"
 
     editor.cmd("CompilePause -State false")
