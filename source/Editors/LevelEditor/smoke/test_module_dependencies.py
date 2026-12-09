@@ -69,7 +69,9 @@ def test_the_components_and_systems_of_the_game_dll_are_mapped_to_their_module(e
     assert table["SoccerBall"][3] == MODULE_ASSET, "a component is in the module whose header defines it"
     assert table["SoccerBall"][4] == "soccer_components.h", "and the file is shown from the module's source_db"
     assert table["Soccer Ball"][0] == "system" and table["Soccer Ball"][3] == MODULE_ASSET and table["Soccer Ball"][4] == "soccer_ball_system.h"
-    assert table["Transform"][3] == "-", "the engine's own components belong to no module"
+    # the engine's own components belong to no module: listed with none, or not listed at all ("a component that is not listed is the engine's",
+    # ListModuleRegistrations) - the Game.dll no longer registers the engine's Transform itself (red on main 2026-12-09)
+    assert "Transform" not in table or table["Transform"][3] == "-", "the engine's own components belong to no module"
 
 
 def test_registrations_can_be_asked_for_one_module(editor, soccer_open):
