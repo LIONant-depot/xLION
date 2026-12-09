@@ -15,12 +15,8 @@ python -m pytest -q --update-golden     # accept a deliberate change to the comm
 Build first (MSBuild `Build\xLION.vs2022\xLION.sln`, target `xLION`, config `Debug`), and close any running
 editor - the pipe (`\\.\pipe\xEditor_Console`) admits one server.
 
-**Known project-data gap:** the `level` fixture (`conftest.py`) opens `editor.levels()[0]` - the example
-project's first Level asset. This dev project currently has none (`ListLevels` replies empty), so every test
-that depends on `level` errors with `IndexError: list index out of range` at fixture setup, not a real
-regression - it fails the same way before and after any source change. `test_resource_editors.py` and the
-`editor`-only tests are unaffected (they don't need an open Level). Fix: create one real Level asset in
-`example.lionprj` via the asset browser or `CreateAsset`, then this whole class of failures goes away.
+The `level` fixture (`conftest.py`) opens the project's MyTestLevel (`6162BB6775AC3293`, its Physics scene) by its guid;
+`game_level` the Soccer Level.
 
 ## How it works
 

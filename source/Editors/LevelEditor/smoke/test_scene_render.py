@@ -25,7 +25,7 @@ def scene(level, until, timeout: float = 60.0) -> dict:
 
 def settled(level, timeout: float = 60.0) -> dict:
     """The numbers once the Level's own resources are loaded: ConstantSlots, Drawn and Waiting unchanged for 3 s. A material instance loads
-    the first time it is asked for: the session's Level (AnimDemo, levels()[0]) shows 93 constant slots when it first has meshes and 5 after."""
+    the first time it is asked for: AnimDemo showed 93 constant slots when it first had meshes and 5 after."""
     deadline, last, since = time.time() + timeout, None, time.time()
     while True:
         got = scene(level, lambda g: "Meshes" in g, timeout=20)

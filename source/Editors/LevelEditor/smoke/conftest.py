@@ -169,9 +169,15 @@ def _open_level(editor, guid, name):
         editor.cmd("Close -Save 0")
 
 
+TEST_LEVEL = "6162BB6775AC3293"            # MyTestLevel (its one scene: Physics, A1B2C3D4E5F60719, no Game): the Level the tests were written on
+
+
 @pytest.fixture
 def level(editor):
-    guid, name = editor.levels()[0]
+    """The session's Level, by its guid: it was the first by name, until the zoo's Levels (AnimDemo, ArtNormalsTest, C89Test... 2026-11-17/19)
+    sorted before it and every test of the Level ran in AnimDemo (test_prefab_recipes found another scene, test_scene_render AnimDemo's own
+    Environment and lazy materials, ... - red on main, 2026-12)."""
+    guid, name = next((g, n) for g, n in editor.levels() if g.lstrip("0").upper() == TEST_LEVEL)
     yield from _open_level(editor, guid, name)
 
 
