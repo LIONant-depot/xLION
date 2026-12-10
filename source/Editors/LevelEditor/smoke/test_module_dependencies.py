@@ -11,6 +11,8 @@ import pytest
 from harness import REPO
 from script_project import GAME_ASSET, PROJECT, new_asset, remove_asset
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 MODULE_TYPE = "8D3968CB1287FA04"
 GAME_TYPE = "A3F1D6C0452E9B17"
 MODULE = "3849E1DE2402B1A5"

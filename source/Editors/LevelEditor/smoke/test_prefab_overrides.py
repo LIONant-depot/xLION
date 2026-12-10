@@ -14,6 +14,8 @@ from test_prefabs import (_addable_component, _component_guid, _components, _ins
                           _set_position, level_files_restored)      # noqa: F401  (a fixture and the helpers of the prefab tests)
 from test_prefab_recipes import _members, _orphans
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 
 def _describe(level, entity: str) -> str:
     return level.cmd(f"DescribePrefabOverrides -Scene {level.scene} -Id {entity}")

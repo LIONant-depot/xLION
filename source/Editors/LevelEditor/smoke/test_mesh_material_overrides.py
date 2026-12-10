@@ -9,8 +9,12 @@ a swap) is kept, shown as not applied, and applies again when the instance has i
 import re
 import secrets
 
+import pytest
+
 from test_prefabs import FOLDER_TYPE, PREFAB_TYPE, _instantiate, _reload, level_files_restored      # noqa: F401  (a fixture of the prefab tests)
 from test_scene_render import POLICE_STATION
+
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
 
 MI_RED = "5E1CE0A110000003, B673C5DA4A4A70AD"          # an instance of another material (Tint, Roughness, Albedo): no BaseColorFactor
 

@@ -24,6 +24,8 @@ from harness import quote
 from test_prefabs import (_component_guid, _guid_folder, _instantiate, _make_prefab, _make_prefab_tree, _new_asset, _position, _reload,
                           _set_position, level_files_restored)      # noqa: F401  (a fixture and the helpers of the prefab tests)
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 SCENES_V1 = Path(__file__).parent / "golden" / "scenes_v1"
 
 

@@ -14,6 +14,8 @@ import pytest
 from harness import quote
 from script_project import PROJECT
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 PREFAB_TYPE = "16F179B86A628F9D"
 FOLDER_TYPE = "C4D90C5F0CC43021"
 

@@ -4,7 +4,11 @@ SelectLevel is what the click on the Level row runs, DescribeLevel says what the
 """
 import re
 
+import pytest
+
 from script_project import PROJECT, new_asset, remove_asset
+
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
 
 GAME_TYPE = "A3F1D6C0452E9B17"
 SOCCER_LEVEL = "0166FAE5EB82F3F3"

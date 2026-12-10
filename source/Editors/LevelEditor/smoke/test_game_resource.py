@@ -12,6 +12,8 @@ import pytest
 from harness import Editor, DEFAULT_EXE, REPO, SMOKE_DIR, quote
 from script_project import CMAKELISTS, GAME_ASSET, MODULE_DESCRIPTOR, MODULE_GUID, PROJECT, game_folder, game_project_text, new_asset, remove_asset, wait_for_pipeline, wait_until
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 MODULE_TYPE = "8D3968CB1287FA04"
 GAME_TYPE = "A3F1D6C0452E9B17"
 FOLDER_TYPE = "C4D90C5F0CC43021"

@@ -18,6 +18,8 @@ from test_prefab_editor import PrefabEditor, _make, _prefab_files, game_level_fi
 from test_prefab_live import _members, _x
 from test_prefabs import _instantiate, _set_position_x, level_files_restored                # noqa: F401  (a fixture)
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 PARTS = ("Transform", "Primitive")
 
 

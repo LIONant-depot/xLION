@@ -15,6 +15,8 @@ from prefab_bench import REPO, build
 from script_project import PROJECT
 from test_prefabs import _components, _guid_folder, _instantiate, _make_prefab, _reload, level_files_restored      # noqa: F401  (a fixture and the helpers of the prefab tests)
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the assets a test makes go when it ends (project_guard)
+
 BIG = "7123456789ABCDEF"                  # does not fit in 32 bits
 BIG2 = "7123456789ABCDF0"
 JUST_PAST_32 = "0000000100000000"

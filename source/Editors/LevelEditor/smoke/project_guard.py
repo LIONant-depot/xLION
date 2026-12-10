@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from harness import REPO, PROJECT
+from harness import REPO, PROJECT, EditorCrashed
 
 WATCHED = [PROJECT / "Descriptors", PROJECT / "Project.config"]
 RESTORABLE = [PROJECT / "Descriptors" / "Scene", PROJECT / "Descriptors" / "Level", PROJECT / "Descriptors" / "Texture", PROJECT / "Descriptors" / "ScriptModule", PROJECT / "Descriptors" / "Game", PROJECT / "Descriptors" / "Prefab", PROJECT / "Descriptors" / "MaterialInstance", PROJECT / "Descriptors" / "GeomStatic", PROJECT / "Descriptors" / "GeomSkin", PROJECT / "Descriptors" / "Skeleton", PROJECT / "Descriptors" / "AnimPackage"
@@ -76,18 +76,21 @@ def remove_new(editor, before: set, started: int) -> list[Path]:
     root = PROJECT / "Descriptors"
     new = lambda: [p for p in root.rglob("*") if p not in before and p.is_file() and p.stat().st_mtime_ns >= started]
     if editor is not None and editor.alive() and new():
-        wait_idle(editor)
-        lib, trashed = editor.libraries()[0][0], 0
-        for info in sorted(p for p in new() if p.name.lower() == "info.txt" and p.parent.suffix == ".desc"):
-            m = re.search(r'"Info/Details/GUID"\s*;full_guid\s+#([0-9A-F]+)\s+#([0-9A-F]+)', info.read_text(errors="replace"), re.I)
-            if m:
-                reply = editor.cmd(f"DeleteAsset -Library {lib} -Asset {int(m[1], 16):016X}{int(m[2], 16):016X}", allow_disk=True)
-                trashed += 1
-                if reply:
-                    print(f"\n[project_guard] DeleteAsset of {info.parent.name}: {reply}")
-        if trashed:
-            editor.cmd("SaveAssets", allow_disk=True)
+        try:
             wait_idle(editor)
+            lib, trashed = editor.libraries()[0][0], 0
+            for info in sorted(p for p in new() if p.name.lower() == "info.txt" and p.parent.suffix == ".desc"):
+                m = re.search(r'"Info/Details/GUID"\s*;full_guid\s+#([0-9A-F]+)\s+#([0-9A-F]+)', info.read_text(errors="replace"), re.I)
+                if m:
+                    reply = editor.cmd(f"DeleteAsset -Library {lib} -Asset {int(m[1], 16):016X}{int(m[2], 16):016X}", allow_disk=True)
+                    trashed += 1
+                    if reply:
+                        print(f"\n[project_guard] DeleteAsset of {info.parent.name}: {reply}")
+            if trashed:
+                editor.cmd("SaveAssets", allow_disk=True)
+                wait_idle(editor)
+        except EditorCrashed:                       # the editor ended meanwhile (test_prefabs' known exit 0, flaky.txt): nothing holds the assets, the files still go
+            pass
     for attempt in range(50):                       # a file the pipeline's watcher is reading may refuse for a moment
         left = []
         for p in new():
