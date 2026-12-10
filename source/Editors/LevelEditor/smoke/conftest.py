@@ -154,7 +154,9 @@ SOCCER_LEVEL = "0166FAE5EB82F3F3"          # the Level of the example project th
 
 def _open_level(editor, guid, name):
     editor.cmd("Close -Save 0")
-    editor.cmd(f"OpenLevel -Level {guid} -Save 0")
+    # OpenLevel of a Game with no usable Game.dll waits for its first build (LevelEditor_AppFrame.h): on a cold workspace that build took past
+    # the default 30 s and the editor was killed as hung (test_game_resource, 2026-12-10)
+    editor.cmd(f"OpenLevel -Level {guid} -Save 0", timeout=240)
     editor.wait_for("GetPlayState", r"Building=false", timeout=240)   # the Game.dll check of the Level must settle
     scenes = [(m[1], m[2].strip()) for l in editor.cmd(f"{name}\\ListScenes").splitlines()
               if (m := re.match(r"(\w{16})\s+(.*)", l))]

@@ -10,7 +10,7 @@ import time
 import pytest
 
 from harness import Editor, DEFAULT_EXE, REPO, SMOKE_DIR, quote
-from script_project import CMAKELISTS, GAME_ASSET, MODULE_DESCRIPTOR, MODULE_GUID, PROJECT, game_folder, game_project_text, new_asset, remove_asset, wait_for_pipeline
+from script_project import CMAKELISTS, GAME_ASSET, MODULE_DESCRIPTOR, MODULE_GUID, PROJECT, game_folder, game_project_text, new_asset, remove_asset, wait_for_pipeline, wait_until
 
 MODULE_TYPE = "8D3968CB1287FA04"
 GAME_TYPE = "A3F1D6C0452E9B17"
@@ -57,10 +57,7 @@ def test_a_module_added_to_the_game_is_in_the_project_and_the_undo_takes_it_out(
         value = int(module[:16], 16)
         rest = f"ScriptModule/{value & 0xFF:02X}/{(value >> 8) & 0xFF:02X}/{value:X}"
         fragment = PROJECT / "Cache" / "Resources" / "Platforms" / "WINDOWS" / rest
-        deadline = time.time() + 60
-        while time.time() < deadline and rest not in CMAKELISTS.read_text().replace("\\", "/"):
-            time.sleep(0.25)
-        assert rest in CMAKELISTS.read_text().replace("\\", "/"), "the pipeline made the project again with the new module in it"
+        wait_until(lambda: rest in CMAKELISTS.read_text().replace("\\", "/"), 60, "the pipeline made the project again with the new module in it")
         assert f"{stem}.cpp" in fragment.read_text(), "from the CMake file the pipeline compiled for the module"
         editor.cmd("Undo"); editor.cmd("Undo")                     # the second add changed nothing and is an undo step of its own
         assert project_game(editor)[1] == [MODULE_ASSET], "the undo took the module out of the game"
@@ -97,10 +94,7 @@ def test_regenerate_project_module_sources_compiles_the_game_again(editor):
     stamp = PROJECT / "Cache" / "Resources" / "Platforms" / "WINDOWS" / "Game" / game.parent.parent.name / game.parent.name / game.name.removesuffix(".desc")
     before = stamp.stat().st_mtime_ns
     assert "queued to compile" in editor.cmd("RegenerateProjectModuleSources", allow_disk=True)
-    deadline = time.time() + 30
-    while time.time() < deadline and stamp.stat().st_mtime_ns == before:
-        time.sleep(0.25)
-    assert stamp.stat().st_mtime_ns > before, "the Game was compiled again"
+    wait_until(lambda: stamp.stat().st_mtime_ns > before, 30, "the Game was compiled again")
 
 
 def test_an_old_script_config_is_not_read_any_more(editor):
@@ -216,10 +210,8 @@ def test_a_dependency_that_is_gone_compiles_the_resource_again_instead_of_ending
         fresh = Editor(DEFAULT_EXE, log_dir=SMOKE_DIR / ".logs" / "lost_dependency")
         fresh.start()
         try:
-            deadline = time.time() + 60
-            while time.time() < deadline and stamp.stat().st_mtime_ns == before:
-                time.sleep(0.25)
-            assert fresh.alive() and stamp.stat().st_mtime_ns > before, "the editor started, and the Game was compiled again"
+            wait_until(lambda: stamp.stat().st_mtime_ns > before, 60, "the editor started, and the Game was compiled again")
+            assert fresh.alive(), "the editor started"
             assert project_game(fresh)[0], "and it answers"
         finally:
             fresh.stop()

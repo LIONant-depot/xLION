@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 
-from harness import REPO, PROJECT, quote
+from harness import REPO, PROJECT, compile_snapshot, quote
 
 PROJECT = PROJECT
 MODULE_GUID = "3849E1DE2402B1A5"
@@ -60,15 +60,26 @@ def pipeline_done() -> bool:
             and stamp.exists() and _mtime(stamp) >= max(_mtime(MODULE_LOG), _mtime(game / "Descriptor.txt")))
 
 
-def wait_for_pipeline(timeout: float = 60.0) -> None:
-    end = time.time() + timeout
-    while time.time() < end:
-        if pipeline_done():
-            time.sleep(0.2)                                       # not in the middle of a write
-            if pipeline_done():
+def wait_until(done, timeout: float, failure: str) -> None:
+    """Waits for done() (true twice, 0.2 s apart: not in the middle of a write). The timeout counts only while none of the project's compilers
+    runs: on a cold workspace (a land rebuilt the compilers) every resource compiles again for many minutes and the Game's compile waits behind
+    them - test_game_resource failed cold in two lands (2026-12-09), each time passing warm. A compile that never comes still fails."""
+    end, cap, checked = time.time() + timeout, time.time() + 1800, 0.0
+    while time.time() < min(end, cap):
+        if done():
+            time.sleep(0.2)
+            if done():
                 return
+        if time.time() - checked > 2:                             # (a process list takes ~0.5 s)
+            checked = time.time()
+            if compile_snapshot()["own"]:
+                end = time.time() + timeout
         time.sleep(0.1)
-    raise AssertionError("the resource pipeline did not make the game project")
+    raise AssertionError(failure)
+
+
+def wait_for_pipeline(timeout: float = 60.0) -> None:
+    wait_until(pipeline_done, timeout, "the resource pipeline did not make the game project")
 
 
 def game_project_text(timeout: float = 60.0) -> str:
