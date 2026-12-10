@@ -22,6 +22,8 @@ import pytest
 from harness import quote
 from test_prefabs import (PREFAB_TYPE, _component_guid, _guid_folder, _instantiate, _new_asset, _old_prefab_copy, level_files_restored, restoring_level_files, PREFAB_V1)      # noqa: F401  (a fixture and the helpers of the prefab tests)
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the PfEd prefabs a test makes go when it ends
+
 
 class PrefabEditor:
     """A Prefab Editor session: the commands go to it as Name\\Command, the document is the scene of the prefab's guid."""

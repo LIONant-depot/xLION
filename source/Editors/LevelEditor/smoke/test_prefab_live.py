@@ -25,6 +25,8 @@ from prefab_bench import REPO, build
 from test_prefab_editor import _make, opened      # noqa: F401  (a fixture)
 from test_prefabs import _component_guid, _guid_folder, _instantiate, _new_asset, _set_position_x
 
+pytestmark = pytest.mark.usefixtures("new_assets_removed")       # the PfEd prefabs a test makes go when it ends
+
 
 @pytest.mark.no_editor
 def test_prefab_live_update_engine_checks():

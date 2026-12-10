@@ -8,12 +8,17 @@ This plugin (loaded by pytest.ini) snapshots Descriptors/ and Project.config/ wh
   - deletes files that did not exist before and were written during the run (never anything older),
   - puts back the Scene/, Level/ and Texture/ files the run rewrote (a test that compiles a texture saves its descriptor; a prefab a test saves), byte for byte, from a backup taken at the start.
 Work in progress the developer had before the run is therefore kept: it is restored to what it was, not to git's version.
+A module of tests that make assets also removes them after each test (the fixture new_assets_removed, below): the session's sweep runs
+only when the whole run ends, and a run cut short skips it.
 """
 import os
+import re
 import shutil
 import tempfile
 import time
 from pathlib import Path
+
+import pytest
 
 from harness import REPO, PROJECT
 
@@ -29,6 +34,74 @@ def _files(root: Path):
         if p.is_file():
             st = p.stat()
             yield p, (st.st_size, st.st_mtime_ns)
+
+
+def wait_idle(editor, timeout=180, settle=3.0):
+    """Nothing compiles or waits, and the queue's run is over (IsCompiling=false), for settle seconds in a row: a skin's package compiles before its
+    skeleton is made, fails, and is retried when the run ends - in between the queue reads Compiling=0 Waiting=0 with IsCompiling=true
+    (the package had no log yet, test_skin_import 2026-12-09)."""
+    deadline, since = time.time() + timeout, None
+    time.sleep(1)
+    while time.time() < deadline:
+        status = editor.cmd("CompileStatus")
+        if "Compiling=0 Waiting=0" not in status or "IsCompiling=false" not in status:
+            since = None
+        elif time.time() - (since := since or time.time()) >= settle:
+            return
+        time.sleep(0.5)
+
+
+@pytest.fixture
+def new_assets_removed(request):
+    """The assets a test makes (and every other file it adds to Descriptors/) are gone when the test ends, not only when the run ends (remove_new
+    says why). A module of tests that make assets asks for it first - pytestmark = pytest.mark.usefixtures("new_assets_removed") - so it is torn
+    down after the Level and the editors the test opened are closed. A file it cannot remove fails the test's teardown.
+    (A fixture of this plugin, not of conftest.py: a change to conftest.py or harness.py selects every test file in impact.py.)"""
+    editor = request.getfixturevalue("editor") if "editor" in request.fixturenames else None      # (a no_editor test has none)
+    root = PROJECT / "Descriptors"
+    before, started = set(root.rglob("*")), time.time_ns()
+    yield
+    left = remove_new(editor, before, started)
+    assert not left, f"the test's files could not be removed: {[str(p) for p in left[:5]]}"
+
+
+def remove_new(editor, before: set, started: int) -> list[Path]:
+    """What one test added to Descriptors/ (paths not in `before`, written since `started`) removed when that test ends. A run cut short (a
+    timeout kills the tree, a lease is taken back) never reaches pytest_sessionfinish, and every earlier test's prefabs and imported skins
+    stayed in the checkout: 364 files of PfEd prefabs, SmokeSkinImport and SmokeVirtualCleanup in ws2, ws3 and ws8 (2026-12-10).
+    The editor lets go of each new asset first, once its compiles are over (a compile still running writes the generated resources after
+    the files are gone): DeleteAsset moves it to the trash and SaveAssets writes that, so nothing it holds in memory writes the files back.
+    DeleteAsset leaves the files on disk (MoveToTrash is the only removal the library has; EmptyTrash would also delete what the project
+    keeps in its trash), so the files go here, as the session's sweep would. Returns what could not be removed."""
+    root = PROJECT / "Descriptors"
+    new = lambda: [p for p in root.rglob("*") if p not in before and p.is_file() and p.stat().st_mtime_ns >= started]
+    if editor is not None and editor.alive() and new():
+        wait_idle(editor)
+        lib, trashed = editor.libraries()[0][0], 0
+        for info in sorted(p for p in new() if p.name.lower() == "info.txt" and p.parent.suffix == ".desc"):
+            m = re.search(r'"Info/Details/GUID"\s*;full_guid\s+#([0-9A-F]+)\s+#([0-9A-F]+)', info.read_text(errors="replace"), re.I)
+            if m:
+                reply = editor.cmd(f"DeleteAsset -Library {lib} -Asset {int(m[1], 16):016X}{int(m[2], 16):016X}", allow_disk=True)
+                trashed += 1
+                if reply:
+                    print(f"\n[project_guard] DeleteAsset of {info.parent.name}: {reply}")
+        if trashed:
+            editor.cmd("SaveAssets", allow_disk=True)
+            wait_idle(editor)
+    for attempt in range(50):                       # a file the pipeline's watcher is reading may refuse for a moment
+        left = []
+        for p in new():
+            try:
+                p.unlink()
+            except OSError:
+                left.append(p)
+        if not left:
+            break
+        time.sleep(0.2)
+    for d in sorted((p for p in root.rglob("*") if p not in before and p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        if not any(d.iterdir()):
+            d.rmdir()
+    return left
 
 
 def pytest_sessionstart(session):

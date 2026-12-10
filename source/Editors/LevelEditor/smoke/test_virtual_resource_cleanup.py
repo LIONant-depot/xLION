@@ -2,7 +2,8 @@
 Material Instances and Textures (descriptors in Descriptors/, with whatever the user edited), but nothing lists them any more, so they are
 not compiled. Turned on again, the same resources are used. A virtual resource nothing lists at startup is kept and not compiled either.
 (library_db::m_Chain, dependencies/xresource_pipeline_v2/source/editor/xresource_editor_virtual_chain.h)
-The geometry is made by the test from a model it writes (two plain-colored materials); the project guard removes its descriptor.
+The geometry is made by the test from a model it writes (two plain-colored materials); it and the resources it generates are removed when
+each test ends (new_assets_removed).
 """
 import re
 import secrets
@@ -13,6 +14,7 @@ import pytest
 
 from harness import REPO, PROJECT, quote
 
+pytestmark  = pytest.mark.usefixtures("new_assets_removed")
 PROJECT     = PROJECT
 ASSET_DIR   = PROJECT / "Assets" / "_smoke_virtual_cleanup"
 GEOM_TYPE   = "E5359948C52D26D1"

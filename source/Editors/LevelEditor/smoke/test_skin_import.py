@@ -1,6 +1,7 @@
 """The skin editor with ImportSkeletonAndAnimation on (the default of a new skin): after a compile its SkeletonRef and AnimationRef are the generated Skeleton and Anim
 Package (read-only rows: set by the editor, not by the user), the preview plays the package, and turning the flag off gives the skeleton back to the user and
-empties the AnimationRef. The skin is made by the test from the example project's Walking.fbx; the project guard removes what it leaves.
+empties the AnimationRef. The skin is made by the test from the example project's Walking.fbx; the skin, its skeleton and its package are
+removed when each test ends (new_assets_removed).
 """
 import re
 import secrets
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 from harness import REPO, PROJECT, quote
+from project_guard import wait_idle
 
+pytestmark  = pytest.mark.usefixtures("new_assets_removed")
 PROJECT     = PROJECT
 SKIN_TYPE   = "0615D479BCA3267B"
 FOLDER_TYPE = "C4D90C5F0CC43021"
@@ -23,21 +26,6 @@ def generated(type_name: str, owner: str) -> list[str]:
         if f"#{int(owner[:16], 16):X} " in info.read_text(errors="replace"):
             found.append(info.parent.name.removesuffix(".desc"))
     return found
-
-
-def wait_idle(editor, timeout=180, settle=3.0):
-    """Nothing compiles or waits, and the queue's run is over (IsCompiling=false), for settle seconds in a row: the package compiles before its
-    skeleton is made, fails, and is retried when the run ends - in between the queue reads Compiling=0 Waiting=0 with IsCompiling=true
-    (the package had no log yet, 2026-12-09)."""
-    deadline, since = time.time() + timeout, None
-    time.sleep(1)
-    while time.time() < deadline:
-        status = editor.cmd("CompileStatus")
-        if "Compiling=0 Waiting=0" not in status or "IsCompiling=false" not in status:
-            since = None
-        elif time.time() - (since := since or time.time()) >= settle:
-            return
-        time.sleep(0.5)
 
 
 def ref(editor, asset: str, name: str) -> str:
