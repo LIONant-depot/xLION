@@ -55,6 +55,35 @@ namespace level_editor
         return Folder;
     }
 
+    // {Project}\Project.config\Editor.config.txt: what the editor does when it opens the project. StartLevel: the Level it opens first, so a person who opens a project sees
+    // a scene and not an empty window (the example project names its Showcase). No file, or no Level named: nothing opens (as before).
+    struct editor_config
+    {
+        xresource::full_guid m_StartLevel = {};
+
+        XPROPERTY_DEF
+        ( "EditorConfig", editor_config
+        , obj_member<"StartLevel", &editor_config::m_StartLevel, member_help<"The Level the editor opens when it opens this project (empty: none)">>
+        )
+    };
+    XPROPERTY_REG(editor_config)
+
+    // The project's start Level, or empty. XEDITOR_NO_START_LEVEL=1 (the smoke harness: its tests open the Levels they want) skips it.
+    inline xresource::full_guid StartLevelOf(const std::wstring& ProjectPath) noexcept
+    {
+        wchar_t* pEnv = nullptr; std::size_t Len = 0;
+        const bool bSkip = _wdupenv_s(&pEnv, &Len, L"XEDITOR_NO_START_LEVEL") == 0 && pEnv && *pEnv && std::wstring(pEnv) != L"0";
+        std::free(pEnv);
+        if (bSkip || ProjectPath.empty()) return {};
+
+        xtextfile::stream Stream;
+        if (auto Err = Stream.Open(true, std::format(L"{}\\Project.config\\Editor.config.txt", ProjectPath), xtextfile::file_type::TEXT); Err) return {};
+        editor_config Config;
+        xproperty::settings::context Context;
+        if (auto Err = xproperty::sprop::serializer::Stream(Stream, Config, Context); Err) return {};
+        return Config.m_StartLevel;
+    }
+
     inline int app::Init(bool bHeadlessMode)
     {
         bHeadless = bHeadlessMode;
@@ -393,6 +422,14 @@ namespace level_editor
         std::thread(level_editor::CommandConsolePipeThreadMain, std::ref(ConsolePipeBridge)).detach();
 
         WireAssetBrowser();
+
+        // The project's start Level (Editor.config.txt), opened at the first frame like a double-click on it would
+        if (!bHeadless)
+            if (const auto Start = StartLevelOf(xresource_editor::g_LibMgr.m_ProjectPath); !Start.empty())
+            {
+                xeditor::diagnostics::Log("startup: opening the project's start Level %016llX", static_cast<unsigned long long>(Start.m_Instance.m_Value));
+                xlevel::QueueOpenLevel(xresource::full_guid{ .m_Instance = Start.m_Instance, .m_Type = xecs::level::type_guid_v });
+            }
 
         xeditor::diagnostics::Log("startup: initialization complete, entering frame loop");
 

@@ -48,7 +48,8 @@ and build the `xLION` project there. `--config Release` builds the faster Releas
 
 ## 5. First launch
 
-Start `Build/xLION.vs2022/Debug/xLION.exe`. With no project named, the editor opens the example project (`xLION/example.lionprj`).
+Start `Build/xLION.vs2022/Debug/xLION.exe`. With no project named, the editor opens the example project (`xLION/example.lionprj`)
+and, in it, the **Showcase** level. Press **Play** (F5): a wrecking ball rolls into a pyramid of crates.
 The first open compiles every asset of the project into its `Cache/` folder (about 8 minutes here, most of it the 4K sky textures); later opens only compile what
 changed.
 
@@ -58,10 +59,18 @@ environment variable).
 ## 6. A first tour
 
 - **Asset Browser:** every asset of the project (levels, scenes, prefabs, materials, textures, script modules). Double click one to open
-  its editor.
+  its editor. The example's levels are in the folders `Showcase`, `Tutorials`, `Zoos` and `Gyms`.
+- **Play / Stop:** the Play button runs the level's game (the slider next to it sets its speed); Stop ends it and puts everything back.
+- **Camera:** hold the right mouse button and move to look around; W A S D fly while it is held; the wheel zooms.
+- **The lessons**, in this order (folder `Tutorials`): each is a level with its steps written in it.
+  1. **Lesson 1 - A Lit Scene**: the camera, the sun and the sky, point and spot lights, shadows and bounced light.
+  2. **Lesson 2 - Physics**: dynamic bodies, colliders, physics materials (ice, rough, bouncy).
+  3. **Lesson 3 - A Small Script**: a script module with one component and one system; edit it and press Play to rebuild it.
+  4. **Lesson 4 - Prefabs and Materials**: a prefab, its instances, an override, a variant; material instances.
+- **The zoos** (folder `Zoos`): one subject each, every option side by side - materials, lights, physics joints, text.
+- **The Physics Gym** (folder `Gyms`): a sandbox to knock down; in Play, B fires a box at the mouse and H drags a body.
 - **The Soccer level:** open `Soccer/Levels/Soccer` and press **Play**. It is a small five-a-side game made with the editor: physics
   bodies, prefabs and a script module (`SoccerGame`). The example project's `README.md` explains how it is built.
-- **Play / Stop:** the Play button runs the level's game (the slider next to it sets its speed); Stop ends it.
 - **Console:** every editor action is also a command; see [the command line](Editors/command_line.md).
 
 ## 7. Where to read next
