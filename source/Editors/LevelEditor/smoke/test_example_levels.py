@@ -74,6 +74,41 @@ def test_an_example_level_opens_plays_and_moves(example, guid):
         next(gen, None)
 
 
+FALL_SECONDS, FALL_Y = 12.0, -2.0          # (every example's floor is at y 0: a body under -2 m has left the world)
+
+
+def _fallen(editor, level_name, scene):
+    """Every entity of the scene under FALL_Y: [(id, position)]."""
+    out = []
+    for e in re.findall(r"\b([0-9A-F]{8})\b", editor.cmd(f"{level_name}\\ListEntities -Scene {scene}")):
+        m = re.search(r"Position=(\S+)", editor.cmd(f"{level_name}\\GetWorldPose -Scene {scene} -Id {e}"))
+        if m and float(m[1].split(",")[1]) < FALL_Y: out.append((e, m[1]))
+    return out
+
+
+@pytest.mark.parametrize("guid", list(LEVELS), ids=[v[0] for v in LEVELS.values()])
+def test_nothing_falls_out_of_an_example_level(example, guid):
+    """12 s of Play: no body, character or prop, ends below the floor (2026-12-19, Tomas: 'the character was falling... out of the world';
+    the probe found the Showcase's whole tower and several rolling balls going off their floors into the void). Its known cases: the
+    Showcase before its edge (14 bodies at y -3000), Lesson 1 (none)."""
+    name, _, scene = LEVELS[guid]
+    levels = _example_levels(example)
+    gen = _open_level(example, guid, levels[guid.lstrip("0")])
+    level = next(gen)
+    try:
+        example.wait_compile_idle(timeout=1800, stuck=600)
+        assert not _fallen(example, level.name, scene), f"{name}: below the floor before Play"
+        assert example.cmd(f"{level.name}\\Play", allow_disk=True).startswith("Play requested")
+        example.wait_play_state("Playing", timeout=240)
+        time.sleep(FALL_SECONDS)
+        fell = _fallen(example, level.name, scene)
+        example.cmd(f"{level.name}\\Stop -Keep false")
+        example.wait_play_state("Stopped")
+        assert not fell, f"{name}: {len(fell)} bodies left the world in {FALL_SECONDS:.0f} s of Play: " + ", ".join(f"{e} at {p}" for e, p in fell[:8])
+    finally:
+        next(gen, None)
+
+
 def test_the_example_opens_on_its_showcase(example):
     """Project.config\\Editor.config.txt names the Level the editor opens with the project (StartLevel: the showcase). The suite's editors skip it
     (XEDITOR_NO_START_LEVEL=1, harness.py); this one does not."""
