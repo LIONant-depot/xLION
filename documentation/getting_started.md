@@ -69,6 +69,8 @@ environment variable).
   4. **Lesson 4 - Prefabs and Materials**: a prefab, its instances, an override, a variant; material instances.
 - **The zoos** (folder `Zoos`): one subject each, every option side by side - materials, lights, physics joints, text.
 - **The Physics Gym** (folder `Gyms`): a sandbox to knock down; in Play, B fires a box at the mouse and H drags a body.
+- **The Player Gym** (folder `Gyms`): press Play, click the view and walk a character with W A S D (Shift runs, Space jumps, C crouches);
+  the camera follows it ([CameraFollow](Editors/camera_follow.md)). Steps, slopes, stairs, moving platforms, crates to push, ice, jumps.
 - **The Soccer level:** open `Soccer/Levels/Soccer` and press **Play**. It is a small five-a-side game made with the editor: physics
   bodies, prefabs and a script module (`SoccerGame`). The example project's `README.md` explains how it is built.
 - **Console:** every editor action is also a command; see [the command line](Editors/command_line.md).

@@ -29,6 +29,7 @@ LEVELS = {
     "E7A0000000070001": ("Physics Zoo",                       "00000130", "E7A0000000070003"),   # the lift (a prismatic joint with a motor)
     "E7A0000000080001": ("Text Zoo",                          None,       "E7A0000000080003"),
     "E7A0000000090001": ("Physics Gym",                       "00000310", "E7A0000000090003"),   # the bowling ball
+    "E7A00000000A0001": ("Player Gym",                        "00000260", "E7A00000000A0003"),   # the moving platform (a prismatic joint with a motor)
 }
 
 
@@ -85,3 +86,45 @@ def test_the_example_opens_on_its_showcase(example):
             other.stop()
     finally:
         example.start()
+
+
+def _camera(editor, level_name):
+    reply = editor.cmd(f"{level_name}\\GetCamera")
+    values = dict(re.findall(r"^(\w+): (\S+)$", reply, re.M))
+    return {"pitch": float(values["pitch"]), "distance": float(values["distance"]), "mode": values["mode"],
+            "target": [float(v) for v in values["target"].split(",")]}
+
+
+def test_the_play_camera_follows_the_player(example):
+    """Player Gym: the player has a CameraFollow (xlioncore_camera_follow.h). In Play the camera orbits around it (its Pitch and Distance), its
+    target goes where the player goes, and Stop gives the editor's camera back."""
+    guid, scene, player = "E7A00000000A0001", "E7A00000000A0003", "00000100"
+    levels = _example_levels(example)
+    assert guid.lstrip("0") in levels, "Player Gym is not in the example project"
+    gen = _open_level(example, guid, levels[guid.lstrip("0")])
+    level = next(gen)
+    try:
+        example.wait_compile_idle(timeout=1800, stuck=600)
+        editing = _camera(example, level.name)
+        assert example.cmd(f"{level.name}\\Play", allow_disk=True).startswith("Play requested")
+        example.wait_play_state("Playing", timeout=240)
+        time.sleep(1.5)
+        # the player's physics material (Player, guid 0D132D643A138AF1: its folder has no leading zero) is read, not replaced by the defaults
+        assert "could not read material 0D132D643A138AF1" not in example.log_text(), "the leading-zero physics material did not load"
+        cam, pos = _camera(example, level.name), _position(example, level.name, scene, player)
+        assert cam["mode"] == "orbit" and abs(cam["pitch"] + 18) < 0.5 and abs(cam["distance"] - 6.5) < 0.05, cam
+        assert max(abs(c - p) for c, p in zip(cam["target"], (pos[0], pos[1] + 1.6, pos[2]))) < 0.15, (cam, pos)
+        # a scripted walk (Player off: Locomotion.Move drives it), and the camera goes with it
+        example.cmd(f'{level.name}\\SetProperty -Scene {scene} -Id {player} -Component CharacterController -Path "CharacterController/Player" -After "false"')
+        example.cmd(f'{level.name}\\SetProperty -Scene {scene} -Id {player} -Component Locomotion -Path "Locomotion/Move/Z" -After "-2"')
+        time.sleep(3.0)
+        cam, after = _camera(example, level.name), _position(example, level.name, scene, player)
+        assert pos[2] - after[2] > 2.0, f"the player did not walk: {pos} -> {after}"
+        assert max(abs(c - p) for c, p in zip(cam["target"], (after[0], after[1] + 1.6, after[2]))) < 0.5, (cam, after)
+        example.cmd(f"{level.name}\\Stop -Keep false")
+        example.wait_play_state("Stopped")
+        time.sleep(0.5)
+        back = _camera(example, level.name)
+        assert max(abs(a - b) for a, b in zip(back["target"], editing["target"])) < 1e-3 and back["mode"] == editing["mode"], (editing, back)
+    finally:
+        next(gen, None)
