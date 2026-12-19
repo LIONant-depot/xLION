@@ -24,6 +24,7 @@ LEVELS = {
     "E7A0000000020001": ("Lesson 2 - Physics",                "00000120", "E7A0000000020003"),   # the crate on the ice ramp
     "E7A0000000030001": ("Lesson 3 - A Small Script",         "00000120", "E7A0000000030003"),   # a Spinner (the lesson's script moves it)
     "E7A0000000040001": ("Lesson 4 - Prefabs and Materials",  "00000402", "E7A0000000040003"),   # the chrome ball down the street
+    "E7A00000000B0001": ("Lesson 5 - An Animated Character", None,       "E7A00000000B0003"),   # (its player: test_the_lesson_5_humanoid_follows_its_player)
     "E7A0000000050001": ("Material Zoo",                      None,       "E7A0000000050003"),
     "E7A0000000060001": ("Light Zoo",                         "00000150", "E7A0000000060003"),   # the ball through the lights
     "E7A0000000070001": ("Physics Zoo",                       "00000130", "E7A0000000070003"),   # the lift (a prismatic joint with a motor)
@@ -126,5 +127,35 @@ def test_the_play_camera_follows_the_player(example):
         time.sleep(0.5)
         back = _camera(example, level.name)
         assert max(abs(a - b) for a, b in zip(back["target"], editing["target"])) < 1e-3 and back["mode"] == editing["mode"], (editing, back)
+    finally:
+        next(gen, None)
+
+
+def test_the_lesson_5_humanoid_follows_its_player(example):
+    """Lesson 5: the xLION Humanoid plays Quaternius' CC0 clips retargeted onto it, and its player is a capsule (CharacterController) drawn as the
+    humanoid: the Animation follows the capsule (FollowParent) and motion matching picks the clip. A scripted walk moves the capsule and the
+    humanoid goes with it; reading the capsule's velocity killed the editor now and then (LIONRender.dll never synced physics_dynamics' bit id)."""
+    guid, scene, player, look = "E7A00000000B0001", "E7A00000000B0003", "00000400", "00000401"
+    levels = _example_levels(example)
+    assert guid.lstrip("0") in levels, "Lesson 5 is not in the example project"
+    gen = _open_level(example, guid, levels[guid.lstrip("0")])
+    level = next(gen)
+    try:
+        status = example.wait_compile_idle(timeout=1800, stuck=600)
+        assert "Failed=0" in example.cmd("CompileStatus"), f"Lesson 5: a resource failed to compile: {status}"
+        assert example.cmd(f"{level.name}\\Play", allow_disk=True).startswith("Play requested")
+        example.wait_play_state("Playing", timeout=240)
+        time.sleep(1.5)
+        pos = _position(example, level.name, scene, player)
+        example.cmd(f'{level.name}\\SetProperty -Scene {scene} -Id {player} -Component CharacterController -Path "CharacterController/Player" -After "false"')
+        for axis, v, seconds in (("Z", "-1.6", 2.5), ("Z", "0", 0.1), ("X", "4.5", 1.5), ("X", "0", 1.0)):
+            example.cmd(f'{level.name}\\SetProperty -Scene {scene} -Id {player} -Component Locomotion -Path "Locomotion/Move/{axis}" -After "{v}"')
+            time.sleep(seconds)
+        after = _position(example, level.name, scene, player)
+        assert example.alive(), "the editor died while the humanoid followed its player"
+        assert pos[2] - after[2] > 2.0 and after[0] - pos[0] > 3.0, f"the player did not walk and run: {pos} -> {after}"
+        assert re.search(r"Animation/FollowParent = true", example.describe(level.name, scene, look)), "the humanoid follows its capsule"
+        example.cmd(f"{level.name}\\Stop -Keep false")
+        example.wait_play_state("Stopped")
     finally:
         next(gen, None)

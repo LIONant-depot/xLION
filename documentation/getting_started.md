@@ -67,6 +67,8 @@ environment variable).
   2. **Lesson 2 - Physics**: dynamic bodies, colliders, physics materials (ice, rough, bouncy).
   3. **Lesson 3 - A Small Script**: a script module with one component and one system; edit it and press Play to rebuild it.
   4. **Lesson 4 - Prefabs and Materials**: a prefab, its instances, an override, a variant; material instances.
+  5. **Lesson 5 - An Animated Character**: the xLION Humanoid playing clips made for another skeleton (a Retarget into an Anim
+     Package); in Play, walk its player (W A S D, Shift runs) and motion matching picks idle, walk, jog or sprint.
 - **The zoos** (folder `Zoos`): one subject each, every option side by side - materials, lights, physics joints, text.
 - **The Physics Gym** (folder `Gyms`): a sandbox to knock down; in Play, B fires a box at the mouse and H drags a body.
 - **The Player Gym** (folder `Gyms`): press Play, click the view and walk a character with W A S D (Shift runs, Space jumps, C crouches);
