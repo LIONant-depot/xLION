@@ -41,6 +41,14 @@ def _animcheck():
     return mod
 
 
+KEEP = {}                                               # a failing test keeps the trace (and its report beside it)
+
+
+def _keep(trace, text):
+    KEEP["failed"] = True
+    Path(str(trace) + ".report.txt").write_text(text, encoding="utf-8")
+
+
 def _pedestal(x, z):
     """lesson5.py's layout: five to a row, 3 m apart from x -6, rows 3.5 m apart from z -4."""
     k, row = round((x + 6.0) / 3.0), round((-4.0 - z) / 3.5)
@@ -81,7 +89,8 @@ def traced_lesson5(editor):
         own.stop()
         editor.start()
     yield ac, trace
-    trace.unlink(missing_ok=True)
+    if not KEEP.get("failed"): trace.unlink(missing_ok=True)
+    else: print(f"\nthe trace is kept for a look: {trace}")
 
 
 def _play_characters(ac, trace):
@@ -95,7 +104,12 @@ def _play_characters(ac, trace):
                     d = json.loads(line); player = (d["w"], d["e"])
                     span = (d["t"], d["t"]) if span is None else (span[0], d["t"])
     assert span, "no character moved: the player did not walk"
-    sliced = ac.slice_trace(str(trace), span[0] - 8.0, span[1] + 3.0)
+    # Play starts where Play's player first appears (its handle is Play's own); a fixed time before its first move reached back into the
+    # edit world now and then (its characters do not play: time.frozen 4.6 s on every pedestal, 1 run in 6, 2026-12-19)
+    key = f'"w":{player[0]},"e":{player[1]},'
+    with open(trace, encoding="utf-8", errors="replace") as f:
+        ts = [float(l[5:l.index(",")]) for l in f if l.startswith('{"t"') and key in l]
+    sliced = ac.slice_trace(str(trace), ts[0] + 0.5, ts[-1])                     # (and it ends where Play's player does: Stop)
     return [m for m in ac.load_trace(sliced, player[0]) ], player
 
 
@@ -114,8 +128,10 @@ def test_lesson_5_animation_passes_the_sensors(traced_lesson5):
         seen.add(name)
         r = ac.report(name, V, info, as_json=True, allow=ALLOW.get(name, ()))
         failures += [f"{name} {row['sensor']} = {row['value']:.2f} ({row['see']})" for row in r["rows"] if row["trusted"] and row["verdict"] == "FAIL"]
-    assert seen == set(SHOW), f"pedestals traced: {sorted(seen)}"
-    assert not failures, "the animation sensors FAIL:\n  " + "\n  ".join(failures)
+    if seen != set(SHOW) or failures:
+        _keep(trace, f"pedestals traced: {sorted(seen)}\n" + "\n".join(failures))
+    assert seen == set(SHOW), f"pedestals traced: {sorted(seen)} (trace kept: {trace})"
+    assert not failures, f"the animation sensors FAIL (trace kept: {trace}):\n  " + "\n  ".join(failures)
 
 
 @pytest.mark.xfail(strict=True, reason="2026-12-19: the UAL walk and jog loops do not close (the package compiler's loop gate REFUSED them): "
