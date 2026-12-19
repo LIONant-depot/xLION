@@ -61,6 +61,9 @@ if(WIN32 AND NOT EXISTS "${CMAKE_SOURCE_DIR}/example.lionprj/Cache/Plugins/check
     # Install.bat (it clones and BUILDS the plugins) runs after the shared engine dependencies are fetched below: a plugin that includes
     # one of them (xmaterial: xgraph, xgeom_static: xLIONRender, ...) failed on a fresh machine, where nothing was on disk yet (E57).
     file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/example.lionprj/Cache/dependencies")
+    # Cache/Plugins too, before the plugins link below: a link made to a folder that is not there yet comes out as a FILE link on
+    # Windows, and nothing under plugins/ was reachable on a fresh clone (travel laptop setup, 2026-12-08). Install.bat fills it later.
+    file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/example.lionprj/Cache/Plugins")
     set(XLION_RUN_INSTALL_BAT ON)
 endif()
 
