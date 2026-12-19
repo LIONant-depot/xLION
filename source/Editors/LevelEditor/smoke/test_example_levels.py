@@ -109,6 +109,92 @@ def test_nothing_falls_out_of_an_example_level(example, guid):
         next(gen, None)
 
 
+def _gpu_mb(editor, level_name):
+    """The driver's VRAM in use (MB) and xGPU's own device-local allocations (MB), from TextureResidency -Memory."""
+    r = editor.cmd(f"{level_name}\\TextureResidency -Memory 20")
+    if "Unable find" in r: r = editor.cmd("TextureResidency -Memory 20")       # (an editor command, not a Level's: the Level prefix finds no such command)
+    d = re.search(r"driver: VRAM ([\d.]+)", r); a = re.search(r"allocations: \d+ live, ([\d.]+) MB device local", r)
+    return (float(d[1]) if d else None), (float(a[1]) if a else None), r
+
+
+GPU_MARGIN_MB = 96.0       # (a second round may keep a little more: caches, a block kept empty per memory type)
+
+
+def test_closing_example_levels_gives_their_gpu_memory_back(example):
+    """Every example level opened and closed twice in one editor: the GPU memory after the second round is back where the first round left it,
+    within GPU_MARGIN_MB (2026-12-20: an editor that opened the example's levels one after another ran out of VRAM on the 8th and died - a
+    new user browsing the example hits exactly that)."""
+    levels = _example_levels(example)
+    seen = []
+    for rnd in range(2):
+        for guid, (name, _, _) in LEVELS.items():
+            gen = _open_level(example, guid, levels[guid.lstrip("0")])
+            level = next(gen)
+            try:
+                example.wait_compile_idle(timeout=1800, stuck=600)
+                time.sleep(2.0)
+                drv, own, rep = _gpu_mb(example, level.name)
+                seen.append((rnd, name, drv, own))
+            finally:
+                next(gen, None)
+    end = {r: next((d, o) for rr, _, d, o in reversed(seen) if rr == r) for r in (0, 1)}
+    table = "\n  ".join(f"round {r + 1} {n:34s} driver {d} MB, xGPU {o} MB" for r, n, d, o in seen)
+    print("\n  " + table)
+    (d0, o0), (d1, o1) = end[0], end[1]
+    assert o1 is not None and o1 - o0 < GPU_MARGIN_MB, f"xGPU's device memory grew {o1 - o0:.0f} MB in a second round of the same levels:\n  {table}\n{rep}"
+    if d0 is not None and d1 is not None:
+        assert d1 - d0 < GPU_MARGIN_MB, f"the driver's VRAM grew {d1 - d0:.0f} MB in a second round of the same levels:\n  {table}\n{rep}"
+
+
+SWITCH_MS = 1500.0          # (a hidden Level shown again: its renderer's first frame - measured 2026-12-20 on an 8 GB laptop GPU, see the record)
+HIDDEN_LEVEL_MB = 120.0     # (a hidden Level keeps its world, assets and text: 10-60 MB each on the example's levels; its renderer, ~0.9 GB, goes)
+
+
+def test_example_levels_open_side_by_side_without_running_out_of_gpu_memory(example):
+    """Every example level opened in its own tab, none closed (OpenLevel opens beside the open ones): a Level whose tab is hidden gives its
+    renderer back (xRenderEditor::ReleaseScene, 5 s after its view was last drawn), so each more open Level costs at most HIDDEN_LEVEL_MB, and
+    the first one, shown again, draws again (2026-12-20: each open Level kept ~0.9 GB, so the 8th ran an 8 GB card out of VRAM and the editor
+    died)."""
+    levels = _example_levels(example)
+    example.cmd("Close -Save 0")
+    names, seen = [], []
+    try:
+        for guid, (name, _, _) in LEVELS.items():
+            name = levels[guid.lstrip("0")]
+            example.cmd(f"OpenLevel -Level {guid} -Save 0", timeout=240)
+            example.wait_for("GetPlayState", r"Building=false", timeout=240)
+            example.wait_compile_idle(timeout=1800, stuck=600)
+            names.append(name)
+            time.sleep(7.0)                                     # (the one hidden just now: past its 5 s)
+            drv, own, rep = _gpu_mb(example, name)
+            seen.append((name, drv, own))
+        table = "\n  ".join(f"{n:34s} driver {d} MB, xGPU {o} MB" for n, d, o in seen)
+        print("\n  " + table)
+        per = (seen[-1][2] - seen[0][2]) / (len(seen) - 1)
+        assert per < HIDDEN_LEVEL_MB, f"each more open Level kept {per:.0f} MB of xGPU memory (most {HIDDEN_LEVEL_MB:.0f}):\n  {table}\n{rep}"
+        # switching through them twice (OpenLevel of an open Level: its tab to the front): each one shown again makes its renderer anew -
+        # within SWITCH_MS on its first frame - and the memory after the second round is where the first left it; no Vulkan problem on the way
+        made = lambda: [float(x) for x in re.findall(r"SCENE RENDERER made again: its first frame took ([\d.]+) ms", example.log_text())]
+        n0, after = len(made()), []
+        for rnd in range(2):
+            for guid in LEVELS:
+                example.cmd(f"OpenLevel -Level {guid} -Save 0", timeout=240)
+                time.sleep(7.0)                                 # (the one hidden just now: past its 5 s)
+            after.append(_gpu_mb(example, names[-1]))
+        ms = made()[n0:]
+        print(f"\n  shown again: {len(ms)} renderers made again, first frame {min(ms, default=0):.0f}-{max(ms, default=0):.0f} ms; "
+              f"xGPU after round 1 {after[0][1]} MB, after round 2 {after[1][1]} MB")
+        assert len(ms) >= len(LEVELS), f"only {len(ms)} of {2 * len(LEVELS)} Levels shown again made their renderer anew (a hidden one kept it, or never drew)"
+        assert max(ms) < SWITCH_MS, f"a Level shown again took {max(ms):.0f} ms on its first frame (most {SWITCH_MS:.0f}): {ms}"
+        assert after[1][1] - after[0][1] < GPU_MARGIN_MB, f"switching through the Levels again kept {after[1][1] - after[0][1]:.0f} MB more:\n{after[1][2]}"
+        r = after[1][2]
+        assert "Shadows: shadow atlas" in r, f"the Level in front has no renderer:\n{r}"
+        assert not example.vulkan_problems(), f"Vulkan problems while switching Levels: {example.vulkan_problems()[:5]}"
+    finally:
+        for name in reversed(names):
+            if example.alive(): example.cmd(f"{name}\\Close -Save 0")
+
+
 def test_the_example_opens_on_its_showcase(example):
     """Project.config\\Editor.config.txt names the Level the editor opens with the project (StartLevel: the showcase). The suite's editors skip it
     (XEDITOR_NO_START_LEVEL=1, harness.py); this one does not."""

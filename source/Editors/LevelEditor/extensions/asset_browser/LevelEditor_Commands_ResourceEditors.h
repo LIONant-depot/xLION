@@ -566,9 +566,16 @@ namespace level_editor::commands
             m_hTop    = m_Parser.addOption("TopMip", "The first mip kept (0: full size)", false, 1);
             m_hAsset  = m_Parser.addOption("Asset", "One texture's resource guid (32 hex digits); none: all", false, 1);
             m_hBudget = m_Parser.addOption("BudgetMB", "The big mips' memory budget in MB (0: none)", false, 1);
+            m_hMemory = m_Parser.addOption("Memory", "What holds GPU memory: the driver's heaps and xGPU's allocations and block ranges by tag, the n largest (12 when 0)", false, 1);
         }
         std::string Query() noexcept override
         {
+            if (m_Parser.hasOption(m_hMemory))
+            {
+                auto N = m_Parser.getOptionArgAs<std::string>(m_hMemory, 0);
+                const int Top = std::holds_alternative<xerr>(N) ? 12 : std::max(1, std::atoi(std::get<std::string>(N).c_str()));
+                return "TextureResidency -Memory:\n" + xresource::g_Mgr.getUserData<resource_mgr_user_data>().m_Device.getMemoryReport(Top);
+            }
             if (m_Parser.hasOption(m_hBudget))
             {
                 auto B = m_Parser.getOptionArgAs<std::string>(m_hBudget, 0);
@@ -595,7 +602,7 @@ namespace level_editor::commands
                               , S.m_Budget ? std::format("{} MB", S.m_Budget >> 20) : std::string("none")
                               , V.m_nBlocks, V.m_nRanges, V.m_FreeBytes / 1048576.0, V.m_nDedicated);
         }
-        xcmdline::parser::handle m_hTop, m_hAsset, m_hBudget;
+        xcmdline::parser::handle m_hTop, m_hAsset, m_hBudget, m_hMemory;
     };
 
     // GeomResidency: scripted residency requests to the editor's static geometries (xgeom_static_residency, as TextureResidency): the finest
