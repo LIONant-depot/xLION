@@ -1,6 +1,6 @@
 """The Text component: how its text is laid out (xlionrender_text_layout.h), asked of the render module of the Level with DescribeText.
 
-The layout is in em units and does not depend on the transform, the camera or the color. The example project has two Font resources of the same Arial: one baked as MTSDF (scalable, with kerning) and
+The layout is in em units and does not depend on the transform, the camera or the color. The test project has two Font resources of the same Arial: one baked as MTSDF (scalable, with kerning) and
 one as BITMAP (baked at 24 and 48 pixels, no kerning). The same component draws from either; only the font changes.
 """
 import re

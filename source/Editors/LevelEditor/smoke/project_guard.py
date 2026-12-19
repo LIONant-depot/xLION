@@ -1,6 +1,6 @@
-"""Leaves the example project exactly as the suite found it.
+"""Leaves the test project (harness.PROJECT: SmokeTests.lionprj unless XLION_PROJECT says otherwise) exactly as the suite found it.
 
-The suite drives a real editor against the developer's real example.lionprj. Tests never save, but Play does: it writes the
+The suite drives a real editor against the developer's real test project. Tests never save, but Play does: it writes the
 open level to disk first (the "V1" Stop restores from), entities the test made in memory included. That leaves ids in
 Scene/*/entity_db that no scene lists any more, and rewrites scene files.
 

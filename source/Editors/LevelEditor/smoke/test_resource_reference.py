@@ -26,7 +26,7 @@ def state(editor) -> dict:
 
 
 def assets(editor) -> list[tuple[str, str, str]]:
-    """(type name, guid, name) of one asset of each type the example project has."""
+    """(type name, guid, name) of one asset of each type the test project has."""
     found = []
     for type_name in ("Texture", "Material", "MaterialInstance", "GeomStatic", "ScriptModule", "Game", "Level"):
         hit = editor.find_asset(type_name)
@@ -63,7 +63,7 @@ def test_finding_goes_through_the_history_of_the_browser(editor):
     """Back and Forward of the browser work on the history of the folders: finding adds the folder the way a click on it does, once, and keeps what was before it."""
     first = next(iter(assets(editor)), None)
     if first is None:
-        pytest.skip("the example project has no assets")
+        pytest.skip("the test project has no assets")
     assert locate(editor, first[1]) == "LocateResource: ok"
     folder_a, before = state(editor)["Folder"], len(state(editor)["HistoryEntry"])
 
@@ -74,7 +74,7 @@ def test_finding_goes_through_the_history_of_the_browser(editor):
             other = guid
             break
     if other is None:
-        pytest.skip("every asset of the example project is in one folder")
+        pytest.skip("every asset of the test project is in one folder")
 
     after = state(editor)
     assert len(after["HistoryEntry"]) == before + 1, "one more entry in the history"

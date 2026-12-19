@@ -30,7 +30,7 @@ def _open_and_check(editor, type_name: str) -> tuple[str, str]:
     """find_asset() + OpenResourceEditor + confirm it landed in sessions(); returns (guid, name)."""
     found = editor.find_asset(type_name)
     if found is None:
-        pytest.skip(f"the example project has no compiled {type_name} asset to open")
+        pytest.skip(f"the test project has no compiled {type_name} asset to open")
     guid, name = found
 
     reply = editor.cmd(f"OpenResourceEditor -Asset {guid} -Library {editor.libraries()[0][0]}", timeout=30)
@@ -65,7 +65,7 @@ def test_reopen_same_asset_focuses_not_duplicates(editor):
     """Opening the same resource twice focuses the existing editor instead of creating a second session."""
     found = editor.find_asset("Texture")
     if found is None:
-        pytest.skip("the example project has no compiled Texture asset")
+        pytest.skip("the test project has no compiled Texture asset")
     guid, name = found
     library = editor.libraries()[0][0]
 
@@ -83,7 +83,7 @@ def test_multiple_resource_editors_coexist(editor):
     tex = editor.find_asset("Texture")
     mat = editor.find_asset("Material")
     if tex is None or mat is None:
-        pytest.skip("the example project needs both a Texture and a Material asset")
+        pytest.skip("the test project needs both a Texture and a Material asset")
     tex_guid, tex_name = tex
     mat_guid, mat_name = mat
 
@@ -100,7 +100,7 @@ def test_close_resource_editor_never_opened_is_refused_not_crashed(editor):
     """CloseResourceEditor on a resource with no open editor is a clean refusal, never a crash."""
     found = editor.find_asset("Texture")
     if found is None:
-        pytest.skip("the example project has no compiled Texture asset")
+        pytest.skip("the test project has no compiled Texture asset")
     guid, _ = found
     reply = editor.cmd(f"CloseResourceEditor -Asset {guid}")
     assert reply, "expected a refusal message (no editor was open for that asset), got success"

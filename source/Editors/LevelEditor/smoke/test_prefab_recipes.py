@@ -3,7 +3,7 @@
 A level stores an instance as one entity file (its recipe); its members are spawned from the prefab when the level loads, with ids derived from
 the instance's id and their address (the member's id in its prefab, one per nested instance crossed). What these tests hold:
 
-  * a level saved before recipes (golden/scenes_v1: the example project's scenes as they were) converts when it is opened and reads the same,
+  * a level saved before recipes (golden/scenes_v1: the test project's scenes as they were) converts when it is opened and reads the same,
     and again once saved and reopened;
   * an override stays on its member when the prefab's children are reordered;
   * a prefab holding an instance as a member (InstantiatePrefab -Parent, then MakePrefab of the parent): an override inside the nested instance,
@@ -91,7 +91,7 @@ def _check_old_level_converts(lv, scene: str) -> None:
     deadline = time.monotonic() + 15
     while lv.ed.cmd("list").strip() and time.monotonic() < deadline:
         time.sleep(0.2)
-    _replace_folder(folder, SCENES_V1 / scene)               # the scene as the example project had it before recipes
+    _replace_folder(folder, SCENES_V1 / scene)               # the scene as the test project had it before recipes
 
     def check(when: str) -> None:
         ids = set(lv.entities(scene))
@@ -113,7 +113,7 @@ def _check_old_level_converts(lv, scene: str) -> None:
 
 
 def test_an_old_level_converts_when_opened_and_reads_the_same(level, level_files_restored):
-    """The Physics scene of the example project as it was saved before recipes (an instance of a two-entity prefab: its member was an entity file of
+    """The Physics scene of the test project as it was saved before recipes (an instance of a two-entity prefab: its member was an entity file of
     the scene): opened, every entity describes as it did with the old code (golden/scenes_v1/describes.json, captured before phase 3), the member with
     a derived id; saved and reopened, the same, and no instance file of the old format is left."""
     scene = "A1B2C3D4E5F60719"

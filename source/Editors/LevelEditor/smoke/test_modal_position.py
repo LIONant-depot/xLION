@@ -79,7 +79,7 @@ def test_the_error_popup_follows_the_editor_that_has_the_focus(editor, level, ra
     """Opening another editor moves the focus to it; an error raised there opens in the middle of THAT editor."""
     found = editor.find_asset(type_name)
     if found is None:
-        pytest.skip(f"the example project has no compiled {type_name} asset to open")
+        pytest.skip(f"the test project has no compiled {type_name} asset to open")
     guid, _ = found
     assert editor.cmd(f"OpenResourceEditor -Asset {guid} -Library {editor.libraries()[0][0]}", timeout=30) == ""
     time.sleep(1.0)

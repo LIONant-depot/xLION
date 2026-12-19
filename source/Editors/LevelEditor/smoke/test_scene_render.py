@@ -1,6 +1,6 @@
 """Meshes, lights and the Environment of a Level through the forward renderer (xlionrender::instance: shadows, probes, GI), DescribeScene says what the last render had.
 
-The geometry is the Police Station of the example project (Police folder: a GeomStatic with 55 material instances, 99 textures). Its resources load the first time they are asked for,
+The geometry is the Police Station of the test project (Police folder: a GeomStatic with 55 material instances, 99 textures). Its resources load the first time they are asked for,
 so the numbers settle a few frames after a change.
 """
 import re

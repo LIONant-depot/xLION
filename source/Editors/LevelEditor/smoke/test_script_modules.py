@@ -1,6 +1,6 @@
 """Script modules: the descriptor is the source of truth for what a module is made of, and the Scripting system turns it into the game's project.
 
-These tests drive the SoccerGame module of the example project through the commands, only ever with files they create themselves, and put everything back with
+These tests drive the SoccerGame module of the test project through the commands, only ever with files they create themselves, and put everything back with
 Undo (what a test leaves is removed by project_guard at the end of the run).
 """
 import secrets

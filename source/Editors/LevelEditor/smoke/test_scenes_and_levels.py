@@ -46,7 +46,7 @@ def test_open_level_on_open_level(level):
 def _other_level(level):
     others = [l for l in level.ed.levels() if l[0] != level.guid]
     if not others:
-        pytest.skip("the example project has only one Level")
+        pytest.skip("the test project has only one Level")
     return others[0]
 
 
@@ -87,7 +87,7 @@ def test_add_scene_remove_scene(level):
     """AddScene/RemoveScene with undo - needs a second Scene asset in the project."""
     found = level.ed.find_asset("Scene")
     if found is None or found[0][:16] == level.scene:
-        pytest.skip("the example project has only one Scene, nothing to add")
+        pytest.skip("the test project has only one Scene, nothing to add")
     scene_to_add = found[0][:16]
     level.ok(f"AddScene -Level {level.guid} -Scene {scene_to_add}")
     assert scene_to_add in level.cmd("ListScenes")

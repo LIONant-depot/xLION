@@ -1,4 +1,4 @@
-"""The atlas of a distance-field font has MipLevels mip levels below its full size (3 by default), and its PixelPadding is what the count needs (the compiler uses the padding as it is set and warns when it is too small). The MTSDF font of the example project (PixelRange 3, PixelPadding 5: the 3 mip levels need about 8 - 3) is recompiled and what the compiler said and what the texture descriptor it wrote asked for are read back.
+"""The atlas of a distance-field font has MipLevels mip levels below its full size (3 by default), and its PixelPadding is what the count needs (the compiler uses the padding as it is set and warns when it is too small). The MTSDF font of the test project (PixelRange 3, PixelPadding 5: the 3 mip levels need about 8 - 3) is recompiled and what the compiler said and what the texture descriptor it wrote asked for are read back.
 (The font compiler is its own executable: build plugins/xfont.plugin/build/xfont_compiler.vs2022 first when xfont_compiler.cpp changed.)
 """
 import re

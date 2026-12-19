@@ -1,6 +1,6 @@
 """The task tests of documentation/stack_canvas.md section 11 (1 to 10, and 11 to 14 for components, section 6.5), on the Material Stack canvas of the Material editor (the Debug editor, a real window).
 
-The editor opens example.lionprj read-only: one material is opened in the editor, every test builds its graph in it with the editor's own commands
+The editor opens the test project (harness.PROJECT) read-only: one material is opened in the editor, every test builds its graph in it with the editor's own commands
 (and mouse gestures, tests 4 to 7 and 9) and the material is closed without saving at the end. Nothing is ever saved. Windows only.
 
 Every test also checks: no route segment crosses a step, the order invariant (a producer is before its consumers) and one undo step per gesture
@@ -24,7 +24,7 @@ from harness import REPO, Editor, quote
 pytestmark = [pytest.mark.no_editor, pytest.mark.needs_window, pytest.mark.skipif(os.name != "nt", reason="drives the Windows editor window")]
 
 RESULTS = REPO / "Build" / "material_stack_results.txt"
-MATERIAL = "39C2185971104003"                       # the example material the tests open (prefix of its guid)
+MATERIAL = "39C2185971104003"                       # the material the tests open (in the test project) (prefix of its guid)
 OUTPUT_SECTION_FLAG = "[output]"
 PREFAB = {"Vec2": "E2B21A77936C6D1A", "Vec4 Add": "331D5BBD07338A64", "Vec4 Multiply": "ED1599A6BF189C88", "Texture": "C81B1A481148740F",
           "Inputs": "CBC82A6D82A1C031", "ToVec3": "DC249AAC9FE5DC5A", "Float": "7B18F369F0C2CA36"}
@@ -103,7 +103,7 @@ class Canvas:
         for s in sections:
             self.C(f"DeleteSection -Section {s}")
         self.C("SelectStep")
-        # the output step's literal and wires are the example's own: unwire it
+        # the output step's literal and wires are the material's own: unwire it
         for line in self.C("Sources -Node @Output__Target_Color").splitlines():
             m = re.search(r"connection ([0-9A-F]{16})", line)
             if m:

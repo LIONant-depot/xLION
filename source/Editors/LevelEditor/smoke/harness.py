@@ -33,8 +33,22 @@ PIPE = os.environ.get("XEDITOR_PIPE") or (r"\\.\pipe\xEditor_Console" if os.name
 SMOKE_DIR = Path(__file__).resolve().parent
 GOLDEN_DIR = SMOKE_DIR / "golden"
 REPO = SMOKE_DIR.parents[3]
-# The project the suite tests (E26): XLION_PROJECT (the editor opens it too: LevelEditor_AppInit.h), else this repository's example.lionprj
-PROJECT = Path(os.environ.get("XLION_PROJECT") or REPO / "example.lionprj")
+# The project the suite tests (E26, R247): XLION_PROJECT (the editor opens it too: LevelEditor_AppInit.h), else SmokeTests.lionprj next to
+# the repository (<repo>/../SmokeTests.lionprj). Never example.lionprj by default: that is the public example for users, the tests live in
+# SmokeTests. A suite run without either stops at import with the reason, instead of testing (and dirtying) the wrong project.
+def _test_project() -> Path:
+    asked = os.environ.get("XLION_PROJECT")
+    if asked:
+        return Path(asked)
+    sibling = REPO.parent / "SmokeTests.lionprj"
+    if not sibling.is_dir():
+        raise RuntimeError(f"no test project: XLION_PROJECT is not set and {sibling} does not exist. Clone SmokeTests.lionprj there "
+                           f"(from the private server) or set XLION_PROJECT to its folder.")
+    os.environ["XLION_PROJECT"] = str(sibling)      # so every editor the suite starts (it inherits the environment) opens the same project
+    return sibling
+
+
+PROJECT = _test_project()
 # Debug on purpose: asserts (CRT assert, IM_ASSERT, xproperty/xecs asserts) only exist there. Pass --exe for another build.
 DEFAULT_EXE = (REPO / "Build" / "xLION.vs2022" / "Debug" / "xLION.exe") if os.name == "nt" else (REPO / "Build" / "xLION.linux" / "xLION_Headless")
 
@@ -80,7 +94,7 @@ if os.name == "nt":
     _EOF_ERRORS = (109, 233)      # ERROR_BROKEN_PIPE / ERROR_PIPE_NOT_CONNECTED: the server hung up after its reply
 
 
-# Commands that write the developer's own project data. The suite runs against the real example project, so a
+# Commands that write the developer's own project data. The suite runs against the real test project, so a
 # test must opt in (allow_disk=True) instead of touching disk by accident.
 DISK_WRITERS = frozenset({
     "Save", "SaveAssets", "SaveAll", "CreateAsset", "CreateLibrary", "RenameAsset", "MoveAsset", "DeleteAsset", "RestoreAsset",

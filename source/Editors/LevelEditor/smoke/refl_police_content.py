@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harness, bench_cull
 from harness import Editor, quote
 
-PROJECT   = Path(r"D:\LIONant\xLION\example.lionprj")
+PROJECT   = harness.PROJECT                  # the test project (SmokeTests unless XLION_PROJECT says otherwise)
 FLOOR_MI  = "697AF9FF5ED70AA5" + "B673C5DA4A4A70AD"      # "Police 15m" (15c.jpeg: the checkered tiles; police_material_probe.py found it)
 GEOM_TYPE = "E5359948C52D26D1"
 GRID      = "7EF1EC75F00D0001"                           # the grid's GeomStatic

@@ -23,7 +23,7 @@ The `level` fixture (`conftest.py`) opens the project's MyTestLevel (`6162BB6775
 | File | Role |
 |---|---|
 | `harness.py` | `Editor`: launches/kills the process, pipe client (stdlib `ctypes`, no CLI executable needed), typed helpers (`sessions()`, `entities()`, `describe()`, `wait_play_state()`, ...) |
-| `conftest.py` | fixtures. `editor` = one process for the run, restarted if a test kills it. `level` = the example project's first level opened **clean**, closed without saving afterwards. `_editor_alive` = a crash fails exactly the test that caused it, with the command and exit code |
+| `conftest.py` | fixtures. `editor` = one process for the run, restarted if a test kills it. `level` = the test project's first level opened **clean**, closed without saving afterwards. `_editor_alive` = a crash fails exactly the test that caused it, with the command and exit code |
 | `test_*.py` | the tests. Plain functions and `assert` |
 | `golden/commands.txt` | the expected workspace command names; a removed/added command fails until you `--update-golden` |
 
@@ -33,7 +33,10 @@ Property paths and values are **text in quotes** (`quote("5.000000")`; rules in 
 
 ## Rules that keep the suite safe
 
-The suite runs against the developer's real `example.lionprj`.
+The suite runs against the developer's real test project: `XLION_PROJECT` when it is set, else `SmokeTests.lionprj` next to the
+repository (`<repo>/../SmokeTests.lionprj`, clone it from the private server). The harness
+sets `XLION_PROJECT` for every editor it starts and stops at import when neither exists; it never falls back to `example.lionprj`,
+the public example for users.
 
 - Tests never save. The harness raises `PermissionError` for commands that write project data (`Save`, `Create*`,
   `Rename*`, source control, ...) unless the call passes `allow_disk=True`.
@@ -43,8 +46,8 @@ The suite runs against the developer's real `example.lionprj`.
   `Close -Save 0` in the fixture teardown.
 - `project_guard.py` (loaded by `pytest.ini`) makes that true even for Play: it snapshots `Descriptors/` and `Project.config/`
   at the start and at the end deletes what the run created and puts the Scene/Level files it rewrote back byte for byte
-  (work in progress you had before the run is kept, not reset to git). It prints `[project_guard] put example.lionprj back`
-  when it had to. A run that is killed midway skips this, so run `git status` in `example.lionprj` after one.
+  (work in progress you had before the run is kept, not reset to git). It prints `[project_guard] put SmokeTests.lionprj back`
+  when it had to. A run that is killed midway skips this, so run `git status` in the test project after one.
 - A test must not depend on fixed entity ids from the project; discover them (`level.find_with_component("Transform")`).
 
 ## Writing a test

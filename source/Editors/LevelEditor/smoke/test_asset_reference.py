@@ -61,7 +61,7 @@ def dependents(editor, path: str) -> list[tuple[str, str]]:
 def test_a_file_that_resources_point_at_lists_them(editor):
     """The items of the menu act on these: Find Resource is LocateResource of each one, Open Resource is its editor."""
     found = dependents(editor, "Assets/SheKnewMe.tga")
-    assert found, "SheKnewMe.tga is the source of a texture of the example project"
+    assert found, "SheKnewMe.tga is the source of a texture of the test project"
     for guid, path in found:
         assert path, "each one has its full path in the resource browser"
         assert editor.cmd(f"LocateResource -Asset {guid}") == "LocateResource: ok", "finding a resource of the menu shows it in the resource browser"
@@ -99,7 +99,7 @@ def test_the_skeleton_the_skin_and_the_animations_of_a_file_are_its_dependents(e
     source = "Assets/WalkingSkin/Walking.fbx"
     for type_name in ("Skeleton", "GeomSkin", "AnimPackage"):
         hit = made_from(editor, type_name, source)
-        assert hit, f"the example project has a {type_name} made from {source}"
+        assert hit, f"the test project has a {type_name} made from {source}"
         guid, name = hit
         editor.cmd(f"OpenResourceEditor -Asset {guid}")
         assert editor.cmd(f"{name}\\Compile", allow_disk=True).startswith("Compile: saved, compile queued")      # then " (order N)": test_compile_orders_live.py

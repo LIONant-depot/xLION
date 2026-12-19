@@ -18,7 +18,7 @@ import hashlib, json, subprocess, sys, time
 from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 sys.path.insert(0, str(Path(__file__).parent))
-from harness import Editor  # noqa: E402
+from harness import Editor, PROJECT  # noqa: E402
 
 ROOT  = Path(__file__).resolve().parents[4]
 CONFIG = "Debug" if "--debug" in sys.argv else "Release"
@@ -54,7 +54,7 @@ def identity() -> dict:
         head = subprocess.run(["git", "-C", str(d), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
         dirty = subprocess.run(["git", "-C", str(d), "status", "--porcelain", "-uno", "."], capture_output=True, text=True).stdout.strip()
         repos[r or "xLION"] = head + ("+changes" if dirty else "")
-    rsc = ROOT / "example.lionprj/Cache/Resources/Platforms/Windows"
+    rsc = PROJECT / "Cache/Resources/Platforms/Windows"           # the test project (SmokeTests unless XLION_PROJECT says otherwise)
     return {"repos": repos,
             "shaders": hash_tree(ROOT / "dependencies/xLIONRender/src/shaders"),
             "resources": {t: hash_tree(rsc / t) for t in ("Material", "MaterialInstance", "GeomStatic", "Texture")}}

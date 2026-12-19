@@ -64,7 +64,7 @@ def test_the_demo_systems_of_the_core_keep_the_guids_the_saved_order_names(edito
     """The two demo systems were defined by the editor and are the core's now (the editor runs no xECS code of its own). Their guids are the ones SystemOrder.config.txt already saves, so
     the saved order still finds them: they come first, as the file says, and not at the end as a system the file does not know."""
     saved = [g.upper() for g in _guids(ORDER.read_text())]
-    assert saved[:2] == ["FE5EC75487196B0E", "CD201CFEDF3D5639"], "the example project saves the two demo systems first"
+    assert saved[:2] == ["FE5EC75487196B0E", "CD201CFEDF3D5639"], "the test project saves the two demo systems first"
     listing = level.cmd("ListSystems")
     names = [line.split("  [")[0] for line in listing.splitlines() if "  [update #" in line]
     assert names[:2] == ["Tick Logger A", "Tick Logger B"], names

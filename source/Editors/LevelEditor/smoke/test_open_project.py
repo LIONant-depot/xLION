@@ -17,7 +17,7 @@ def project_of(editor) -> Path:
 
 
 def test_the_editor_says_which_project_is_open(editor):
-    assert project_of(editor).resolve() == PROJECT.resolve(), "without a project asked for, it is the example project of the repository"
+    assert project_of(editor).resolve() == PROJECT.resolve(), "the project the suite asked for (XLION_PROJECT; harness.PROJECT)"
 
 
 def test_a_project_asked_for_on_the_command_line_is_the_one_opened(editor):

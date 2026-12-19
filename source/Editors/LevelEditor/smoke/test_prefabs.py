@@ -1,6 +1,6 @@
 """Prefab operations: instantiate, revert, hierarchy overrides, and what ApplyOverrides carries into the prefab.
 
-Every test makes its own prefab (MakePrefab on an entity it built), so none depends on what the example project holds and none can skip
+Every test makes its own prefab (MakePrefab on an entity it built), so none depends on what the test project holds and none can skip
 for lack of one. The files a prefab writes are new files, which project_guard removes when the run ends.
 """
 import re
@@ -508,7 +508,7 @@ def test_a_prefab_with_a_collider_spawned_during_play_gets_a_physics_body(level,
 
 # ---- phase 1 of documentation/Editors/prefabs_plan.md: a prefab is stored as a scene ------------------------------------------------------------------------------------------------------------
 #
-# golden/prefab_v1 holds the example project's prefabs as they were before phase 1 (one Entity.txt with every member, "LocalId" records): the format the old reader still reads and converts.
+# golden/prefab_v1 holds the test project's prefabs as they were before phase 1 (one Entity.txt with every member, "LocalId" records): the format the old reader still reads and converts.
 
 PREFAB_V1 = Path(__file__).parent / "golden" / "prefab_v1"
 
@@ -524,7 +524,7 @@ def _old_prefab_copy(src: Path) -> tuple:
 
 
 def test_every_example_prefab_reads_the_same_from_the_old_format(game_level):
-    """Each prefab of the example project as it was written before phase 1, read by the old reader (converted on load), gives an instance with the same components and values as the
+    """Each prefab of the test project as it was written before phase 1, read by the old reader (converted on load), gives an instance with the same components and values as the
     example project's prefab as it is now. 7E5700000000B001 has a Parent record written before Follow was a field (it loads since phase 1: the reader gives it the default Follow).
     66879B27D9D067FB uses a component no module registers any more: it does not load, in either format (it is the user's data, left as it is)."""
     lv = game_level

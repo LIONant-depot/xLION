@@ -619,7 +619,7 @@ def _example_prefabs() -> list:
 
 
 def test_every_example_prefab_opens_and_saves_back_the_same_entities(game_level, opened):
-    """The example project's prefabs, opened in a Prefab Editor under the Soccer Game and saved without a change: their entity files are the ones they were (the document reads and writes what the
+    """The test project's prefabs, opened in a Prefab Editor under the Soccer Game and saved without a change: their entity files are the ones they were (the document reads and writes what the
     prefab manager does), and what could not be read is kept, not lost. 66879B27D9D067FB (a component no module registers) does not open, as it does not load anywhere."""
     lv = game_level
     ed = lv.ed

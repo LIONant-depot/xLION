@@ -86,7 +86,7 @@ def _editor_alive(request):
 
 @dataclass
 class Level:
-    """The example project's first level, opened clean. Everything a test creates lives only in memory."""
+    """The test project's first level, opened clean. Everything a test creates lives only in memory."""
     ed: Editor
     guid: str
     name: str
@@ -130,7 +130,7 @@ class Level:
                 m = re.search(rf"\[(\w{{16}})\] {re.escape(component)}", text)
                 if m:
                     return scene, entity, m[1]
-        pytest.skip(f"the example project has no entity with a {component} component")
+        pytest.skip(f"the test project has no entity with a {component} component")
 
     def property_type(self, entity: str, path: str, scene: str | None = None) -> str:
         """The TypeGuid DescribeEntity prints next to a property."""
@@ -149,7 +149,7 @@ def _dismiss_modals(lv) -> None:
         time.sleep(0.2)
 
 
-SOCCER_LEVEL = "0166FAE5EB82F3F3"          # the Level of the example project that names a Game (the project's: SoccerGame is one of its modules)
+SOCCER_LEVEL = "0166FAE5EB82F3F3"          # the Level of the test project that names a Game (the project's: SoccerGame is one of its modules)
 
 
 def _open_level(editor, guid, name):

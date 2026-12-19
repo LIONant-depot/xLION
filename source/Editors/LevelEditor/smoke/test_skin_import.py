@@ -1,6 +1,6 @@
 """The skin editor with ImportSkeletonAndAnimation on (the default of a new skin): after a compile its SkeletonRef and AnimationRef are the generated Skeleton and Anim
 Package (read-only rows: set by the editor, not by the user), the preview plays the package, and turning the flag off gives the skeleton back to the user and
-empties the AnimationRef. The skin is made by the test from the example project's Walking.fbx; the skin, its skeleton and its package are
+empties the AnimationRef. The skin is made by the test from the test project's Walking.fbx; the skin, its skeleton and its package are
 removed when each test ends (new_assets_removed).
 """
 import re

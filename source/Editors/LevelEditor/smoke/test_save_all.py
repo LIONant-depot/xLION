@@ -8,7 +8,7 @@ import re
 from harness import REPO, PROJECT
 
 LIBRARY = "ADEB2E3BF97B6E03"
-FONT = "5549D8C8E9220001" + "3285CB58BB79E1AD"                    # Arial MTSDF of the example project: instance + type
+FONT = "5549D8C8E9220001" + "3285CB58BB79E1AD"                    # Arial MTSDF of the test project: instance + type
 INFO = PROJECT / "Descriptors/Font/01/00/5549D8C8E9220001.desc/info.txt"
 
 

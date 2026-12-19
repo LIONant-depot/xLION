@@ -1,7 +1,7 @@
 """The script module editor: the window of a ScriptModule resource - a source tree, a viewer window per open file, the libraries - and its commands.
 
 Everything the window does is a command, so these tests drive the commands, and the real mouse for what only the mouse does (a double click opens a file). The
-SoccerGame module of the example project is used, with files the tests create themselves; Undo puts everything back.
+SoccerGame module of the test project is used, with files the tests create themselves; Undo puts everything back.
 """
 import re
 import secrets

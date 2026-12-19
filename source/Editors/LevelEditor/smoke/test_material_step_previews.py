@@ -1,5 +1,5 @@
 """In-node rendered previews on the Material Stack canvas (stack_canvas.md 10.2, 13): a computed step on the screen shows its output, made by
-compiling a copy of the material, and makes it again only when something upstream of it changes. The example material "One Texture" is opened
+compiling a copy of the material, and makes it again only when something upstream of it changes. The material "One Texture" is opened
 in the Debug window editor, one literal is changed and the material is closed without saving. Windows only.
 """
 import os

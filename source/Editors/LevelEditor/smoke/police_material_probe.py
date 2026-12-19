@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harness, bench_cull
 from harness import Editor
 
-PROJECT = Path(r"D:\LIONant\xLION\example.lionprj")
+PROJECT = harness.PROJECT                     # the test project (SmokeTests unless XLION_PROJECT says otherwise)
 MI_TYPE = "B673C5DA4A4A70AD"
 LEVEL, L = "EF31687D49834DD9", "Police Level"
 mode, out = sys.argv[1], Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)

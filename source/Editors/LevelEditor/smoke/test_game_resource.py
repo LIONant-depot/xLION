@@ -36,7 +36,7 @@ def project_game(editor, game=GAME_ASSET):
 def test_a_game_resource_lists_its_modules(editor):
     game, modules = project_game(editor)
     assert game and game.endswith(GAME_TYPE), "the Game the Soccer level names is a Game resource"
-    assert MODULE_ASSET in modules, "the example project's game is made of the SoccerGame module"
+    assert MODULE_ASSET in modules, "the test project's game is made of the SoccerGame module"
     assert (game_folder() / "Descriptor.txt").is_file()
 
 
@@ -125,7 +125,7 @@ def test_an_old_script_config_is_not_read_any_more(editor):
 
 # ---- the build of Game.dll ----------------------------------------------------------------------------------------------------------------------------------------------
 
-CONFIGURED = CMAKELISTS.parent / "Build" / "configured.stamp"          # the build of the example Game: its own folder
+CONFIGURED = CMAKELISTS.parent / "Build" / "configured.stamp"          # the build of the test project's Game: its own folder
 
 
 def play_once(editor):

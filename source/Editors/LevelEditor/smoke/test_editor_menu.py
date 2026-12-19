@@ -4,7 +4,7 @@ Save All fires the editor's Save All event: every open editor that has something
 The menu and the question are the host's (xeditor::open_resource_editors), the same for every resource editor, and what they do is also a command, so these tests drive the commands
 (SaveAll, CloseResourceEditor -Save true|false|ask|cancel); the buttons themselves were pressed with the real mouse when they were made.
 
-The Texture "bricks" of the example project is the editor that is changed; the project guard puts what a test wrote back.
+The Texture "bricks" of the test project is the editor that is changed; the project guard puts what a test wrote back.
 """
 import re
 
@@ -20,10 +20,10 @@ def descriptor_of(texture):
 
 @pytest.fixture
 def texture(editor):
-    """The Texture editor of the example project's first texture, opened clean."""
+    """The Texture editor of the test project's first texture, opened clean."""
     found = editor.find_asset("Texture")
     if found is None:
-        pytest.skip("the example project has no compiled Texture asset")
+        pytest.skip("the test project has no compiled Texture asset")
     guid, name = found
     assert editor.cmd(f"OpenResourceEditor -Asset {guid} -Library {editor.libraries()[0][0]}") == ""
     yield type("Texture", (), {"ed": editor, "guid": guid, "name": name})

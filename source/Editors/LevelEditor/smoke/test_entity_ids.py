@@ -250,12 +250,12 @@ def test_a_scene_saved_with_u32_id_rows_loads(level, level_files_restored):
 # ---- the editor: a scene that depends on another ------------------------------------------------------------------------------------------------
 
 def _other_scene(level) -> str:
-    """A Scene asset of the project that is not the Level's (the example project has three), as the 16 hex digits the commands take."""
+    """A Scene asset of the project that is not the Level's (the test project has three), as the 16 hex digits the commands take."""
     for scene_dir in sorted((PROJECT / "Descriptors" / "Scene").glob("*/*/*.desc")):
         guid = f"{int(scene_dir.name.split('.')[0], 16):016X}"
         if guid not in {s for s, _ in level.scenes}:
             return guid
-    pytest.skip("the example project has only the Level's Scene")
+    pytest.skip("the test project has only the Level's Scene")
 
 
 def test_removing_a_scene_dependency_that_clears_a_reference_to_a_64_bit_id_undoes(level, level_files_restored):

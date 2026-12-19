@@ -3,7 +3,7 @@ SetOverride, ClearOverride, SetParent, SetMaterial (what was set carries over by
 undoable and redoable.
 
 The editor runs on a small project of its own, made in Build/material_instance_editor by the same program that makes the compiler test's (smoke_test_instance.cpp): the layout and
-template of two materials as their compiler leaves them, and a few instances. Nothing of example.lionprj is opened and nothing is ever saved. Windows only.
+template of two materials as their compiler leaves them, and a few instances. Nothing of the test project (harness.PROJECT) is opened and nothing is ever saved. Windows only.
 """
 import os
 import re
@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 import harness
-from harness import REPO, Editor
+from harness import PROJECT, REPO, Editor
 from test_material_instance_params import build, run
 
 pytestmark = [pytest.mark.no_editor, pytest.mark.skipif(os.name != "nt", reason="the project is made with a Windows build of the fixture program")]
@@ -49,14 +49,14 @@ def make_project(exe):
     assert run(exe, "fixture", ROOT).returncode == 0
     project = ROOT / "t.lionprj"
 
-    shutil.copytree(REPO / "example.lionprj" / "Project.config", project / "Project.config")
+    shutil.copytree(PROJECT / "Project.config", project / "Project.config")
     library = project / "Project.config" / "Library.config.txt"
     text = library.read_text().replace("#ADEB2E3BF97B6E03", "#ADEB2E3BF97B6E77")
     text = re.sub(r'("Library/Path"\s+;wstring ")[^"]*"', lambda m: m[1] + str(project).replace("\\", "\\\\") + '"', text)
     library.write_text(text)
 
     (project / "Cache").mkdir(exist_ok=True)
-    done = subprocess.run(["cmd", "/c", "mklink", "/J", str(project / "Cache" / "Plugins"), str(REPO / "example.lionprj" / "Cache" / "Plugins")], capture_output=True, text=True)
+    done = subprocess.run(["cmd", "/c", "mklink", "/J", str(project / "Cache" / "Plugins"), str((PROJECT / "Cache" / "Plugins").resolve())], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
 
     def info(kind, name, guid, parent):

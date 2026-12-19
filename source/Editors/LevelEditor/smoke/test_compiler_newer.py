@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from harness import REPO, Editor
+from harness import PROJECT, Editor
 
 pytestmark = pytest.mark.no_editor          # the test starts and stops its own editors: the compiler must be touched while none is running
 
@@ -17,7 +17,7 @@ FONT_COMPILER_NAMES = ("xfont_compiler", "xfont_compiler.exe")
 
 
 def _project() -> Path:
-    return Path(os.environ.get("XLION_PROJECT") or REPO / "example.lionprj")
+    return PROJECT
 
 
 def _font_compilers(project: Path) -> list[Path]:

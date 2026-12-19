@@ -1,4 +1,4 @@
-"""The game project of the example project, as the resource pipeline makes it.
+"""The game project of the test project, as the resource pipeline makes it.
 
 The project's Game resource lists the script modules; the pipeline compiles each module into its CMake file (Cache/Resources/Platforms/WINDOWS/ScriptModule/xx/yy/<guid>), then
 the Game into Cache/Script/<Game guid>/CMakeLists.txt (one folder per Game resource), which includes them. Both happen in the background after the descriptor of a module changes, so a test that changed one waits here before
@@ -18,11 +18,11 @@ MODULE_CMAKE = PROJECT / "Cache" / "Resources" / "Platforms" / "WINDOWS" / MODUL
 MODULE_LOG = PROJECT / "Cache" / "Resources" / "Logs" / f"{MODULE_REST}.log" / "Log.txt"
 
 
-SOCCER_LEVEL_DESCRIPTOR = PROJECT / "Descriptors" / "Level" / "F3" / "F3" / "166FAE5EB82F3F3.desc" / "Descriptor.txt"       # the Level of the example project that names a Game
+SOCCER_LEVEL_DESCRIPTOR = PROJECT / "Descriptors" / "Level" / "F3" / "F3" / "166FAE5EB82F3F3.desc" / "Descriptor.txt"       # the Level of the test project that names a Game
 
 
 def _default_game_guid() -> int:
-    """The Game of the example project (the one the Soccer level names: the project has no Game of its own), as the instance guid; 0 when it names none."""
+    """The Game of the test project (the one the Soccer level names: the project has no Game of its own), as the instance guid; 0 when it names none."""
     try:
         named = re.search(r'"Level/Game"\s*;full_guid\s+#(\w+)', SOCCER_LEVEL_DESCRIPTOR.read_text())
         return int(named[1], 16) if named else 0
@@ -35,15 +35,15 @@ def script_folder(guid: int):
     return PROJECT / "Cache" / "Script" / f"{guid:X}"
 
 
-CMAKELISTS = script_folder(_default_game_guid()) / "CMakeLists.txt"       # the example Game's game project
+CMAKELISTS = script_folder(_default_game_guid()) / "CMakeLists.txt"       # the test project's Game's game project
 GAME_TYPE = "A3F1D6C0452E9B17"
 GAME_ASSET = f"{_default_game_guid():016X}{GAME_TYPE}"                       # its asset guid: what the module commands take as -Game
 
 
 def game_folder():
-    """The .desc folder of the example project's Game resource (the one the Soccer level names; tests may make others)."""
+    """The .desc folder of the test project's Game resource (the one the Soccer level names; tests may make others)."""
     guid = _default_game_guid()
-    assert guid, "the Soccer level names the example project's Game"
+    assert guid, "the Soccer level names the test project's Game"
     folder = PROJECT / "Descriptors" / "Game" / f"{guid & 0xFF:02X}" / f"{(guid >> 8) & 0xFF:02X}" / f"{guid:X}.desc"
     assert folder.is_dir(), f"the Game {guid:016X} is in the project"
     return folder

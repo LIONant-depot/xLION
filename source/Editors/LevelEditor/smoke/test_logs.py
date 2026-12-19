@@ -493,7 +493,7 @@ def test_verify_asks_the_producer_to_recheck_or_says_why_it_cannot(editor):
 
 def test_verify_on_a_build_problem_starts_a_real_build_whose_evidence_decides(editor, game_level):
     if "the project has no script modules" in editor.log_text():
-        pytest.skip("the example project has no script modules, so there is no Game.dll to build")
+        pytest.skip("the test project has no script modules, so there is no Game.dll to build")
     import time
     editor.wait_for("GetPlayState", r"Building=false", timeout=240)
     token = secrets.token_hex(3)
@@ -1012,7 +1012,7 @@ GAME_SOURCE = REPO / "plugins" / "xscript_module.plugin" / "source" / "Runtime" 
 @pytest.mark.needs_window
 def test_a_real_game_build_is_an_operation_with_an_outcome(editor, game_level):
     if "the project has no script modules" in editor.log_text():
-        pytest.skip("the example project has no script modules, so there is no Game.dll to build")
+        pytest.skip("the test project has no script modules, so there is no Game.dll to build")
     os.utime(GAME_SOURCE)                                  # looks edited: the module is stale, the next Play builds it
     assert editor.cmd("Play").startswith("Play requested")
     editor.wait_play_state("Playing", timeout=240)         # includes the build
@@ -1200,7 +1200,7 @@ def test_compiling_a_texture_in_its_editor_records_the_compile_and_feedback_open
     import time
     found = editor.find_asset("Texture")
     if found is None:
-        pytest.skip("the example project has no Texture asset")
+        pytest.skip("the test project has no Texture asset")
     guid, name = found
     editor.cmd(f"OpenResourceEditor -Asset {guid} -Library {editor.libraries()[0][0]}")
     try:

@@ -28,7 +28,7 @@ def _structure(level) -> dict:
 
 def test_play_after_a_game_source_change_reloads_the_module_and_keeps_the_level(editor, game_level):
     if "the project has no script modules" in editor.log_text():
-        pytest.skip("the example project has no script modules, so there is no Game.dll to rebuild")
+        pytest.skip("the test project has no script modules, so there is no Game.dll to rebuild")
     before = {scene: game_level.entities(scene) for scene, _ in game_level.scenes}
     structure = _structure(game_level)
     assert any(c[1] for c in structure.values()), "the Soccer Level has entities with children: that is what this test is about"
@@ -61,7 +61,7 @@ def test_a_reload_whose_snapshot_brings_nothing_back_reopens_the_level_instead_o
     that cannot be read) they name entities the new world never made: the Level tree and the save behind Play used to assert on the first of them. The
     editor now notices, says so (GAME.MODULE.RELOAD_STATE_LOST), and rebuilds the world from the saved level."""
     if "the project has no script modules" in editor.log_text():
-        pytest.skip("the example project has no script modules, so there is no Game.dll to rebuild")
+        pytest.skip("the test project has no script modules, so there is no Game.dll to rebuild")
     before = {scene: game_level.entities(scene) for scene, _ in game_level.scenes}
     assert game_level.cmd("SimulateSnapshotFailure -State on") == "SimulateSnapshotFailure: on"
     try:

@@ -23,10 +23,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import harness
-from harness import Editor, REPO
+from harness import Editor
 import bench_cull
 
-STRESS_DIR = REPO / "example.lionprj" / "Cache" / "dependencies" / "xLIONRender" / "Build" / "test" / "vs2022" / "Release"
+STRESS_DIR = harness.PROJECT / "Cache" / "dependencies" / "xLIONRender" / "Build" / "test" / "vs2022" / "Release"
 
 
 def stats(v: list) -> dict:
