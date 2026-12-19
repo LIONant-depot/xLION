@@ -26,6 +26,27 @@ ALLOW = {"Crouch": ("pose.hips_ratio_lo",)}                                     
 MOVES = [(0, 0, 1.5), (0, -0.98, 5), (0, 0, 2), (5.3, 0, 1.5), (0, 0, 2), (-0.98, 0, 4), (0, 0, 1.5)]
 
 
+def _build_stamp(exe):
+    """Which build is judged: its config (the exe's folder), when it was built, and each engine repo's HEAD. A C++ source of those repos edited
+    AFTER the exe was built is code the exe does not have: the gate stops there (2026-12-20: a Debug editor built before the mirror fix reported
+    the old 90-deg-off player on new code). (File times, not commit times: committing what was already built changes nothing.)"""
+    import subprocess
+    exe = Path(exe)                                     # (built: its newest binary - the engine is in its DLLs, the exe is a launcher that seldom relinks)
+    built = max([f.stat().st_mtime for f in [exe] + list(exe.parent.glob("*.dll")) if f.exists()], default=0)
+    repos = [harness.REPO] + [harness.REPO / "dependencies" / n for n in ("xLIONRender", "xLIONCore", "xAnimation")]
+    heads, stale = [], []
+    for r in repos:
+        if not (r / ".git").exists(): continue
+        head = subprocess.run(["git", "-C", str(r), "log", "-1", "--format=%h"], capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(r), "status", "--porcelain", "-uno"], capture_output=True, text=True).stdout.strip()
+        heads.append(f"{r.name} {head}{'+edits' if dirty else ''}")
+        files = subprocess.run(["git", "-C", str(r), "ls-files", "*.h", "*.cpp", "*.hpp"], capture_output=True, text=True).stdout.split()
+        newer = [f for f in files if (r / f).exists() and (r / f).stat().st_mtime > built + 5]
+        if newer: stale.append(f"{r.name}: {newer[0]}" + (f" (+{len(newer) - 1})" if len(newer) > 1 else ""))
+    stamp = f"{exe.parent.name} build of {time.strftime('%Y-%m-%d %H:%M', time.localtime(built))} ({exe}); HEADs: {', '.join(heads)}"
+    return stamp, stale
+
+
 def _animcheck():
     try:
         import numpy  # noqa: F401
@@ -63,6 +84,10 @@ def traced_lesson5(editor):
         pytest.skip("not the example project (set XLION_PROJECT to example.lionprj)")
     ac = _animcheck()
     trace = Path(tempfile.gettempdir()) / f"xlion_lesson5_anim_{os.getpid()}.jsonl"
+    stamp, stale = _build_stamp(harness.DEFAULT_EXE)
+    print(f"\nlesson 5 sensors judge: {stamp}")
+    if stale: pytest.fail(f"the editor is older than the code it would judge ({', '.join(stale)} edited after it was built): rebuild it. {stamp}")
+    KEEP["stamp"] = stamp
     editor.stop()                                       # (the trace is read once, at the editor's start: an editor of its own)
     own = Editor(harness.DEFAULT_EXE, log_dir=SMOKE_DIR / ".logs" / "example_anim_sensors", extra_env={"XLION_ANIM_TRACE": str(trace)})
     own.start()
@@ -131,7 +156,7 @@ def test_lesson_5_animation_passes_the_sensors(traced_lesson5):
     if seen != set(SHOW) or failures:
         _keep(trace, f"pedestals traced: {sorted(seen)}\n" + "\n".join(failures))
     assert seen == set(SHOW), f"pedestals traced: {sorted(seen)} (trace kept: {trace})"
-    assert not failures, f"the animation sensors FAIL (trace kept: {trace}):\n  " + "\n  ".join(failures)
+    assert not failures, f"the animation sensors FAIL on {KEEP.get('stamp', '?')} (trace kept: {trace}):\n  " + "\n  ".join(failures)
 
 
 @pytest.mark.xfail(strict=True, reason="2026-12-19: the UAL walk and jog loops do not close (the package compiler's loop gate REFUSED them): "
