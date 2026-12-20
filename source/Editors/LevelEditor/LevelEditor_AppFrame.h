@@ -395,12 +395,26 @@ namespace level_editor
         {   // XLION_MAX_FPS=<n>: the frames held to at most n a second (frame-rate sensitivity of the game's feel: 30 / 60 / 120 - the human-feel
             // sensors, 2026-12-20); unset: as fast as the device presents
             static const double s_MinDt = [] { const char* e = std::getenv("XLION_MAX_FPS"); const double f = e ? std::atof(e) : 0.0; return f > 0 ? 1.0 / f : 0.0; }();
-            if (s_MinDt > 0)
+            // XLION_FIXED_STEP=1: no sleeping - the test clock moves one frame's dt (the same 1/n and hitch pattern) and the game reads it
+            if (xlioncore::test_clock::Tick() > 0) {}
+            else if (s_MinDt > 0)
             {
+                // XLION_UNEVEN_FRAMES=1: a fixed, reproducible hitch pattern on top of the cap - every 10th frame 30 ms, every 7th 4 ms (a busy
+                // machine's frame times; the frame-rate invariance gate's "uneven" condition, 2026-12-21)
+                static const bool s_bUneven = [] { const char* e = std::getenv("XLION_UNEVEN_FRAMES"); return e && *e == '1'; }();
+                static std::uint64_t s_N = 0; ++s_N;
+                const double Dt = !s_bUneven ? s_MinDt : (s_N % 10 == 0) ? 0.030 : (s_N % 7 == 0) ? 0.004 : s_MinDt;
                 static auto s_Next = std::chrono::steady_clock::now();
-                s_Next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(s_MinDt));
+                s_Next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(Dt));
                 const auto Now = std::chrono::steady_clock::now();
-                if (s_Next > Now) std::this_thread::sleep_until(s_Next); else if (Now - s_Next > std::chrono::milliseconds(100)) s_Next = Now;
+                // (a late frame starts the next period from now - catching up ran bursts of fast frames: "120" measured median 200 fps; and the
+                // sleep stops 2 ms short and spins the rest - Windows' sleep oversleeps by up to a timer tick. 2026-12-21)
+                if (s_Next > Now)
+                {
+                    if (s_Next - Now > std::chrono::milliseconds(2)) std::this_thread::sleep_until(s_Next - std::chrono::milliseconds(2));
+                    while (std::chrono::steady_clock::now() < s_Next) std::this_thread::yield();
+                }
+                else s_Next = Now;
             }
         }
         // The pipeline cache saved every 30 s when it grew (the device writes nothing otherwise), not only at shutdown: an editor that is
