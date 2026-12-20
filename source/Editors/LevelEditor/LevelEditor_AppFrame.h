@@ -392,6 +392,17 @@ namespace level_editor
         g_WindowCapture.BeforeFlip(MainWindow);
         g_WindowNoise.BeforeFlip(MainWindow);
         MainWindow.PageFlip();
+        {   // XLION_MAX_FPS=<n>: the frames held to at most n a second (frame-rate sensitivity of the game's feel: 30 / 60 / 120 - the human-feel
+            // sensors, 2026-12-20); unset: as fast as the device presents
+            static const double s_MinDt = [] { const char* e = std::getenv("XLION_MAX_FPS"); const double f = e ? std::atof(e) : 0.0; return f > 0 ? 1.0 / f : 0.0; }();
+            if (s_MinDt > 0)
+            {
+                static auto s_Next = std::chrono::steady_clock::now();
+                s_Next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(s_MinDt));
+                const auto Now = std::chrono::steady_clock::now();
+                if (s_Next > Now) std::this_thread::sleep_until(s_Next); else if (Now - s_Next > std::chrono::milliseconds(100)) s_Next = Now;
+            }
+        }
         // The pipeline cache saved every 30 s when it grew (the device writes nothing otherwise), not only at shutdown: an editor that is
         // killed or crashes kept none of its pipelines - the next Police open spent ~70 s making them again in Debug (1 s with a saved cache)
         if (!PipelineCachePath.empty())
