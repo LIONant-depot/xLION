@@ -275,6 +275,14 @@ namespace level_editor
             return;
         }
         xeditor::diagnostics::Log("frame %llu BeginRendering complete", static_cast<unsigned long long>(FrameNumber));
+#if defined(_WIN32)
+        {   // files dragged in from Explorer, over any window of the editor (Viewports[0]'s handle is the breach itself, not a window)
+            std::vector<HWND> Windows{ reinterpret_cast<HWND>(MainWindow.getSystemWindowHandle()) }; const auto& Viewports = ImGui::GetPlatformIO().Viewports;
+            for (int i = 1; i < Viewports.Size; ++i) if (Viewports[i]->PlatformHandle) Windows.push_back(reinterpret_cast<HWND>(static_cast<xgpu::window*>(Viewports[i]->PlatformHandle)->getSystemWindowHandle()));
+            xresource_editor::external_files::Listen(Windows);
+        }
+#endif
+        xresource_editor::external_files::Frame();
         FT.Lap(2);
 
 #if defined(_WIN32) || defined(XLION_LINUX_GUI)

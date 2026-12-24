@@ -263,6 +263,7 @@ namespace level_editor
         level_editor::commands::timeline_lab_edit_cmd             CmdTimelineLabEdit;   // its one undoable edit
         level_editor::commands::mouse_move_cmd                    CmdMouseMove;
         level_editor::commands::mouse_button_cmd                  CmdMouseButton;
+        level_editor::commands::file_drag_cmd                     CmdFileDrag;
         level_editor::commands::mouse_wheel_cmd                   CmdMouseWheel;
         level_editor::commands::virtual_key_cmd                   CmdVirtualKey;
         level_editor::commands::virtual_text_cmd                  CmdVirtualText;
@@ -379,6 +380,7 @@ namespace level_editor
         , CmdTimelineLabEdit(Workspace, pEditor)
         , CmdMouseMove(Workspace, pEditor)
         , CmdMouseButton(Workspace, pEditor)
+        , CmdFileDrag(Workspace, pEditor)
         , CmdMouseWheel(Workspace, pEditor)
         , CmdVirtualKey(Workspace, pEditor)
         , CmdVirtualText(Workspace, pEditor)

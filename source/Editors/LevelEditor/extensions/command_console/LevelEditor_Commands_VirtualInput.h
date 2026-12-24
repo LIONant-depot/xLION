@@ -19,6 +19,7 @@
 #include "dependencies/xGPU/source/xGPU.h"
 #include "imgui.h"
 #include "LevelEditor_VirtualInputKeys.h"
+#include "dependencies/xresource_pipeline_v2/source/editor/xresource_editor_external_files.h"
 
 #include <algorithm>
 #include <charconv>
@@ -97,6 +98,30 @@ namespace level_editor::commands
             return std::format("MouseMove: {:.0f},{:.0f}", Fx, Fy);
         }
         xcmdline::parser::handle m_hX, m_hY, m_hScreen;
+    };
+
+    struct file_drag_cmd : virtual_input_command
+    {
+        file_drag_cmd(xundo::system& System, void*) noexcept : virtual_input_command(System, "FileDrag", nullptr) { RegisterArguments(); }
+        const char* getCommandHelp() const noexcept override { return "Holds files from outside the project over the editor, at the virtual mouse, as a drag from Explorer does; then lets go of them. Usage: FileDrag -Files \"C:\\a.fbx|C:\\folder\" | -Drop true | -Drop false. Without arguments: what is held, also in a drag of the real mouse"; }
+        void RegisterArguments() noexcept override
+        {
+            m_hFiles = m_Parser.addOption("Files", "Absolute paths of files and folders, | between them: the drag begins", false, 1);
+            m_hDrop  = m_Parser.addOption("Drop", "true: dropped where the mouse is; false: taken away again", false, 1);
+        }
+        std::string Query() noexcept override
+        {
+            namespace ext = xresource_editor::external_files; std::string Files, Drop; bool bDrop = false;
+            if ((Arg(m_hFiles, Files) || Arg(m_hDrop, Drop)) && !xgpu::virtual_input::Active()) return kNotActive();
+            if (Arg(m_hFiles, Files))
+            {
+                std::vector<std::wstring> F; for (std::size_t i = 0; i <= Files.size();) { const auto j = std::min(Files.size(), Files.find('|', i)); if (j > i) F.push_back(xstrtool::To(Files.substr(i, j - i))); i = j + 1; }
+                ext::Enter(std::move(F));
+            }
+            else if (Arg(m_hDrop, Drop)) { if (!ToBool(Drop, bDrop)) return std::format("FileDrag: '{}' is not true or false", Drop); if (bDrop) ext::Drop(); else ext::Leave(); }
+            return std::format("FileDrag: {} held, {}", ext::Held() ? ext::g_Held.m_Files.size() : 0, ext::g_Held.m_Phase == ext::phase::DROPPED ? "dropped" : ext::g_Held.m_bTaken ? "taken here" : "not taken here") + std::format(" (mouse at {:.0f}, {:.0f})", ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y);
+        }
+        xcmdline::parser::handle m_hFiles, m_hDrop;
     };
 
     struct mouse_button_cmd : virtual_input_command
