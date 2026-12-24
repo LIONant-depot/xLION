@@ -252,6 +252,12 @@ namespace level_editor
         // Checked unconditionally, every frame, BEFORE BeginRendering starts this frame - see
         // xlevel::session::PumpBeforeFrame's own comment for why this can never move into Render().
         PumpLevels();
+        // What the running game's characters play, for the package editor's clip map, while one shows it (each Level's game runs in its own copy of the engine)
+        if (xanimation::g_LiveClips.Wanted()) ForEachLevelSession([](xlevel::session& S)
+        {
+            xanimation::live_clip C[64]; const int n = S.m_pRender && S.m_pGameMgr ? S.m_pRender->LiveClips(S.m_pGameMgr.get(), C, 64) : 0;
+            for (int i = 0; i < n; ++i) xanimation::g_LiveClips.Tell(C[i]);
+        });
         FT.Lap(0);
 
         // The command pipe waits for the first Game.dll build too: a script sees the editor as ready only once its Levels can open.
