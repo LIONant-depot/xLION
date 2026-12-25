@@ -84,7 +84,8 @@ The manuals are in this `documentation` folder:
 - [The command line](Editors/command_line.md) - the commands of the editor, typed in its console or sent by a script.
 - [Save and Save All](Editors/save_and_save_all.md), [Transform hierarchy](Editors/transform_hierarchy.md),
   [Resource groups](Editors/resource_groups.md), [Disable tags](Editors/disable_tags.md),
-  [System constraints](Editors/system_constraints.md), [Text component](Editors/text_component.md).
+  [System constraints](Editors/system_constraints.md), [Text component](Editors/text_component.md),
+  [Expression component](Editors/expression_component.md).
 - Linux: [the Jenkins build](Linux/jenkins.md).
 
 ## If something goes wrong
