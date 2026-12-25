@@ -592,7 +592,7 @@ namespace level_editor::title_bar
             if (bEsc && !S.m_bEscWas && xgpu::virtual_input::Active())
             {
                 xgpu::virtual_input::SetActive(false);
-                // ... and the window takes the focus again (it was made not to: WS_EX_NOACTIVATE - the person's keys would not reach it)
+                // ... and the window under the mouse comes to the front (an undocked panel too: it was made not to, WS_EX_NOACTIVATE)
                 if (const HWND h = bOver ? GetAncestor(WindowFromPoint(Cursor), GA_ROOT) : GetForegroundWindow(); Ours(h))
                 {
                     SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~LONG_PTR(WS_EX_NOACTIVATE));
@@ -603,6 +603,16 @@ namespace level_editor::title_bar
         }
 #endif
         const bool bAIInput = xgpu::virtual_input::Active();
+
+#if defined(_WIN32)
+        // The window can come to the front exactly while the person's input counts, whoever changed that (Esc, VirtualInput, the start): with
+        // WS_EX_NOACTIVATE left on, a click reaches it and the keys do not, and the Game window gives its input back a frame after the click
+        if (const HWND h = reinterpret_cast<HWND>(Window.getSystemWindowHandle()); h && S.m_bAIInput != bAIInput)
+        {
+            const LONG_PTR Style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, bAIInput ? Style | WS_EX_NOACTIVATE : Style & ~LONG_PTR(WS_EX_NOACTIVATE));
+        }
+#endif
 
         // The taskbar and Alt+Tab say the same thing as the bar
         if (S.m_ProjectName.empty() || S.m_ProjectPath != ProjectPath || S.m_bAIInput != bAIInput)
