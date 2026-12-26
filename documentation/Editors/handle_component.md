@@ -24,8 +24,9 @@ Select the Handle and look at the Level view:
 - The bar is drawn with its thickness, and an arrow shows the side it is offered to.
 - A body in one colour stands at it and does it: one of the characters of your level, with its hand, mouth or tail. Green: it gets there. Red: it does not, and a line shows what is missing.
 - On the ground there is a mark for every character that has something to reach it with, where it would stand and which way it would face. Point at a mark and it says who, and why not; click it to see that one doing it.
+- A line on the ground is the way it walks there, round what stands between. When there is no way, the picture is red and says `no way to it`.
 
-Move or turn the Handle and the picture follows. It is what the game does: the same place to stand and the same reach. The ground is found from the colliders of the level, so a character that you placed a little over the floor is judged as it will stand. What it does not look at: walls and furniture in the way of the body. `F` brings the view to the Handle and the one who uses it.
+Move or turn the Handle and the picture follows. It is what the game does: the same place to stand and the same reach. The ground is found from the colliders of the level, so a character that you placed a little over the floor is judged as it will stand. What it does not look at: walls and furniture in the way of the body while it reaches. `F` brings the view to the Handle and the one who uses it.
 
 ## From a game
 
@@ -39,7 +40,9 @@ A character is asked through its `Locomotion`'s `Action`:
 | `UseTail Bucket`, `PutTail`, `DropTail` | the same with the tail, whatever the hands or the mouth are doing |
 | `UseTail Branch` | with a `HANG` handle called Branch: walks under it, turns its back, leaps and hangs from it by the tail. `DropTail` lets go |
 
-The hand or the mouth stays on it for as long as the action is asked for. When something is out of reach, the character says so in the log and does nothing. `On` and `Count` on the Handle say whether a hand is on it and how often one has been.
+The hand or the mouth stays on it for as long as the action is asked for. On its way it goes round what stands between, with room for its own body: a horse takes a corner wider than a fox, and walks slower where it is tight. It steps over what is fixed and low, walks up a ramp, goes round loose things that its feet would kick, and pushes a door open when there is no other way. There is nothing to set. The player's stick is not touched by this.
+
+When something is out of reach, or there is no way to it, the character says so in the log and does nothing. `On` and `Count` on the Handle say whether a hand is on it and how often one has been.
 
 A tail takes hold of a thing whose handle is free on its far side: a bail, a door's handle, a branch. A short tail with few joints only hooks: a stick that lies on the floor is refused.
 
