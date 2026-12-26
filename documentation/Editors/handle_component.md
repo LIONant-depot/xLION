@@ -12,7 +12,7 @@ Where a character takes hold of a thing: a button, a door's handle, the bail of 
 
 | | |
 |---|---|
-| `Kind` | `PRESS`: a finger pushes it. `HOLD`: the hand closes round it and stays; a door or a drawer (a body on a `PhysicsJoint`) is opened, or closed when it is open. `TAKE`: the thing is picked up and carried. `PLACE`: where a carried thing is put down |
+| `Kind` | `PRESS`: a finger pushes it. `HOLD`: the hand closes round it and stays; a door or a drawer (a body on a `PhysicsJoint`) is opened, or closed when it is open. `TAKE`: the thing is picked up and carried. `PLACE`: where a carried thing is put down. `HANG`: a branch or a bar over its head, that an animal leaps at and hangs from by its tail |
 | `Name` | optional: a character asked for it by name comes from anywhere |
 | `Thick` | how thick it is there, in metres: a broom's stick 0.03, a cup 0.08 |
 | `UsedBy` | which characters of the level can use it as it is now, and with what; for the others, why not (read only) |
@@ -37,10 +37,17 @@ A character is asked through its `Locomotion`'s `Action`:
 | `Put`, `Put Shelf` | puts down what it carries: before itself, or on the `PLACE` called Shelf |
 | `Drop` | lets it fall |
 | `UseTail Bucket`, `PutTail`, `DropTail` | the same with the tail, whatever the hands or the mouth are doing |
+| `UseTail Branch` | with a `HANG` handle called Branch: walks under it, turns its back, leaps and hangs from it by the tail. `DropTail` lets go |
 
 The hand or the mouth stays on it for as long as the action is asked for. When something is out of reach, the character says so in the log and does nothing. `On` and `Count` on the Handle say whether a hand is on it and how often one has been.
 
 A tail takes hold of a thing whose handle is free on its far side: a bail, a door's handle, a branch. A short tail with few joints only hooks: a stick that lies on the floor is refused.
+
+## A branch to hang from
+
+Put a Handle of the kind `HANG` in the middle of the branch, with its green arrow along it, and give `Thick` the branch's thickness. There is no animation to make for it: the animal leaps as high as this branch needs, its tail goes round it, and from then on its body hangs by it and swings, from the leap it made and from anything that pushes it. When it lets go, it falls with the speed it had, turns over in the air and lands on its feet.
+
+The animal needs a tail that goes far enough round the branch, and a `Ragdoll` that yields: that is the body that swings. The branch must be nearly level, higher than the animal hangs long, and not higher than it can leap. Select the Handle and the Level view shows the animal hanging from it, with the leap as a dashed line; when it cannot, the line under `UsedBy` says why, and from which height to which it could.
 
 ## From the console
 
