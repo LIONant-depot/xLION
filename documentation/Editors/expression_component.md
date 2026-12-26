@@ -36,7 +36,7 @@ Set `Mood` and `Strength` from a script or from the game's AI. For a try without
 ## From the console
 
 ```
-SetProperty -Scene s -Id e -Component Expression -Path Expression/Mood -Value HAPPY
+SetProperty -Scene s -Id e -Component Expression -Path Expression/Mood -After HAPPY
 GetProperty -Scene s -Id e -Component Expression -Path Expression/ShowsOn
 ResourceEditorCommand -Asset <skeleton> -Cmd "SetLimbs -Setup Custom -Limbs \"Leg 1|thigh_l|foot_l|Plant;Leg 2|thigh_r|foot_r|Plant;Tail|tail_01|tail_05|Tail\""
 ```
