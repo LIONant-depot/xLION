@@ -8,6 +8,7 @@
 #include "dependencies/xeditor/include/xeditor/commands.h"
 #include "dependencies/xeditor_tools/src/xeditor_tools_camera.h"
 #include "source/Tools/Editor/xeditor_document_editor.h"
+#include "source/Tools/Editor/xeditor_scale_reference.h"
 
 #include <functional>
 
@@ -70,7 +71,7 @@ namespace xeditor
         {
             camera_access m_Camera;
             set_cmd(xundo::system& System, camera_access Camera) noexcept : query_command_base(System, "SetCamera", nullptr), m_Camera(std::move(Camera)) { RegisterArguments(); }
-            const char* getCommandHelp() const noexcept override { return "Places the preview camera. Usage: SetCamera [-Yaw degrees] [-Pitch degrees] [-Distance d] [-Target x,y,z] [-Mode orbit|fly] [-Speed metersPerSecond]"; }
+            const char* getCommandHelp() const noexcept override { return "Places the preview camera. Usage: SetCamera [-Yaw degrees] [-Pitch degrees] [-Distance d] [-Target x,y,z] [-Mode orbit|fly] [-Speed metersPerSecond] [-Human true|false (the 1.8 m figure beside the model, framed with it)]"; }
             void RegisterArguments() noexcept override
             {
                 m_hYaw      = m_Parser.addOption("Yaw",      "Degrees around the vertical axis",  false, 1);
@@ -79,6 +80,7 @@ namespace xeditor
                 m_hTarget   = m_Parser.addOption("Target",   "What the camera looks at: x,y,z",   false, 1);
                 m_hMode     = m_Parser.addOption("Mode",     "orbit or fly (F in the view)",      false, 1);
                 m_hSpeed    = m_Parser.addOption("Speed",    "Fly speed in meters per second",    false, 1);
+                m_hHuman    = m_Parser.addOption("Human",    "true: the 1.8 m figure beside the model, both in the view; false: without it (the Human button)", false, 1);
             }
 
             static bool Number(const std::string& Text, float& Out) noexcept
@@ -92,10 +94,11 @@ namespace xeditor
                 std::string Yaw, Pitch, Distance, Target;
                 const bool bYaw = cmd_util::GetArg(m_Parser, m_hYaw, Yaw), bPitch = cmd_util::GetArg(m_Parser, m_hPitch, Pitch);
                 const bool bDistance = cmd_util::GetArg(m_Parser, m_hDistance, Distance), bTarget = cmd_util::GetArg(m_Parser, m_hTarget, Target);
-                std::string Mode, Speed;
-                const bool bMode = cmd_util::GetArg(m_Parser, m_hMode, Mode), bSpeed = cmd_util::GetArg(m_Parser, m_hSpeed, Speed);
-                if (!bYaw && !bPitch && !bDistance && !bTarget && !bMode && !bSpeed) return "SetCamera: nothing to change";
+                std::string Mode, Speed, Human;
+                const bool bMode = cmd_util::GetArg(m_Parser, m_hMode, Mode), bSpeed = cmd_util::GetArg(m_Parser, m_hSpeed, Speed), bHuman = cmd_util::GetArg(m_Parser, m_hHuman, Human);
+                if (!bYaw && !bPitch && !bDistance && !bTarget && !bMode && !bSpeed && !bHuman) return "SetCamera: nothing to change";
                 if ((bMode || bSpeed) && !m_Camera.m_pState) return "SetCamera: this view has no fly camera";
+                if (bHuman && Human != "true" && Human != "false") return "SetCamera: Human is true or false";
                 float fSpeed = 0;
                 if (bMode && Mode != "orbit" && Mode != "fly") return "SetCamera: Mode is orbit or fly";
                 if (bSpeed && (!Number(Speed, fSpeed) || fSpeed <= 0.0f)) return "SetCamera: Speed takes a number above 0";
@@ -121,16 +124,17 @@ namespace xeditor
                 if (bTarget)   *m_Camera.m_pTarget = vTarget;
                 if (bMode)     m_Camera.m_pState->m_Mode  = Mode == "fly" ? xeditor_tools::camera_mode::FLY : xeditor_tools::camera_mode::ORBIT;
                 if (bSpeed)    m_Camera.m_pState->m_Speed = std::clamp(fSpeed, 0.05f, 2000.0f);
+                if (bHuman)    scale_reference::Show(Human == "true", m_Camera.m_pDistance);
                 return "SetCamera: done";
             }
-            xcmdline::parser::handle m_hYaw, m_hPitch, m_hDistance, m_hTarget, m_hMode, m_hSpeed;
+            xcmdline::parser::handle m_hYaw, m_hPitch, m_hDistance, m_hTarget, m_hMode, m_hSpeed, m_hHuman;
         };
 
         struct get_cmd : xundo::query_command_base
         {
             camera_access m_Camera;
             get_cmd(xundo::system& System, camera_access Camera) noexcept : query_command_base(System, "GetCamera", nullptr), m_Camera(std::move(Camera)) {}
-            const char* getCommandHelp() const noexcept override { return "The preview camera: yaw and pitch in degrees, distance, target, mode (orbit or fly) and fly speed in meters per second. Usage: GetCamera"; }
+            const char* getCommandHelp() const noexcept override { return "The preview camera: yaw and pitch in degrees, distance, target, mode (orbit or fly), fly speed in meters per second and whether the human figure is shown. Usage: GetCamera"; }
             void RegisterArguments() noexcept override {}
             std::string Query() noexcept override
             {
@@ -138,6 +142,7 @@ namespace xeditor
                 std::string Text = std::format("yaw: {:.2f}\npitch: {:.2f}\ndistance: {:.4f}\n", m_Camera.m_pAngles->m_Yaw.m_Value * ToDegrees, m_Camera.m_pAngles->m_Pitch.m_Value * ToDegrees, *m_Camera.m_pDistance);
                 if (m_Camera.m_pTarget) Text += std::format("target: {:.4f},{:.4f},{:.4f}\n", m_Camera.m_pTarget->m_X, m_Camera.m_pTarget->m_Y, m_Camera.m_pTarget->m_Z);
                 if (m_Camera.m_pState)  Text += std::format("mode: {}\nspeed: {:.3f}\n", m_Camera.m_pState->m_Mode == xeditor_tools::camera_mode::FLY ? "fly" : "orbit", m_Camera.m_pState->m_Speed);
+                Text += std::format("human: {}\n", scale_reference::Shown());
                 return Text;
             }
         };

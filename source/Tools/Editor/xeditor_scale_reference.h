@@ -22,6 +22,7 @@
 #include <cstring>
 #include <format>
 #include <fstream>
+#include <unordered_map>
 #include <string>
 #include <vector>
 
@@ -171,21 +172,35 @@ namespace xeditor::scale_reference
         }
     }
 
-    // The toggle, on a viewport toolbar (xeditor::camera_toolbar's Extra: its SameLine first when horizontal; a button in the Header color is on)
-    inline void Button(bool bHorizontal, float ButtonHeight) noexcept
+    // Showing the figure also moves the camera back until figure and model are both in the view (beside a fox it stood outside of it, and the button seemed to do nothing), and hiding it gives the camera back as
+    // it was, unless it was moved since. Only in the view that asked: pView is the distance of its camera, and the view's own FrameBeside does it with the next picture
+    struct framing
+    {
+        struct kept { float m_Distance; xmath::fvec3 m_Target; float m_OurDistance; xmath::fvec3 m_OurTarget; };
+        const void*                             m_pAsked = nullptr;
+        std::unordered_map<const void*, kept>   m_Kept;
+    };
+    inline framing& Framing() noexcept { static framing F; return F; }
+
+    inline void Show(bool bOn, const void* pView) noexcept
+    {
+        RegisterSettings();
+        if (Shown() == bOn) return;
+        Shown() = bOn; Framing().m_pAsked = pView;
+        if (ImGui::GetCurrentContext()) ImGui::MarkIniSettingsDirty();
+    }
+
+    // The toggle, on a viewport toolbar (xeditor::camera_toolbar's Extra: its SameLine first when horizontal; a button in the Header color is on). pView: the distance of the view's camera (see Show)
+    inline void Button(bool bHorizontal, float ButtonHeight, const void* pView = nullptr) noexcept
     {
         RegisterSettings();
         if (bHorizontal) ImGui::SameLine();
-        bool&      bShown = Shown();
-        const bool bOn    = bShown;
+        const bool bOn    = Shown();
         if (bOn) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_Header]);
         if (ImGui::Button(bHorizontal ? "Human###ScaleReference" : "H###ScaleReference", bHorizontal ? ImVec2(52.0f, ButtonHeight) : ImVec2(32.0f, ButtonHeight)))
-        {
-            bShown = !bShown;
-            ImGui::MarkIniSettingsDirty();
-        }
+            Show(!bOn, pView);
         if (bOn) ImGui::PopStyleColor();
-        if (ImGui::IsItemHovered()) xeditor::hint::Text("Human scale reference (%s): a 1.8 m figure beside the mesh, to judge its size, and the mesh's own height and length in numbers. It keeps its size when the mesh's Scale changes (the preview shows the Scale being edited before it is compiled). Every preview, remembered.", bOn ? "on" : "off");
+        if (ImGui::IsItemHovered()) xeditor::hint::Text("Human scale reference (%s): a 1.8 m figure beside the mesh, to judge its size, and the mesh's own height and length in numbers. The camera moves back until both are in the view, and returns when the figure is hidden. It keeps its size when the mesh's Scale changes (the preview shows the Scale being edited before it is compiled). Every preview, remembered.", bOn ? "on" : "off");
     }
 
     // The size of what stands beside the figure, in numbers: a line as high as its box and one along its longer side on the ground, each with its meters (under one: centimeters)
@@ -202,6 +217,35 @@ namespace xeditor::scale_reference
         };
         Line({ Max.m_X + Gap, Min.m_Y, Mid }, { Max.m_X + Gap, Max.m_Y, Mid }, ImVec2(1, 0));
         if (Size.m_Z >= Size.m_X) Line({ Max.m_X + Gap, Min.m_Y, Min.m_Z }, { Max.m_X + Gap, Min.m_Y, Max.m_Z }, ImVec2(0, 1)); else Line({ Min.m_X, Min.m_Y, Max.m_Z + Gap }, { Max.m_X, Min.m_Y, Max.m_Z + Gap }, ImVec2(0, 1));
+    }
+
+    // What Show asked of this view, before its figure is drawn. The numbers are DrawBesideBox's; Distance and Target the camera's own
+    template<typename T_VIEW>
+    void FrameBeside(float& Distance, xmath::fvec3& Target, const T_VIEW& View, const ImVec2& Min, const ImVec2& Size, const xmath::fvec3& BoxMin, const xmath::fvec3& BoxMax, float ViewScale = 1.0f) noexcept
+    {
+        auto& F = Framing();
+        if (F.m_pAsked != &Distance || ViewScale <= 1.0e-9f || Size.x < 1 || Size.y < 1) return;
+        F.m_pAsked = nullptr;
+        if (!Shown())
+        {
+            if (const auto It = F.m_Kept.find(&Distance); It != F.m_Kept.end())
+            {
+                const auto K = It->second; F.m_Kept.erase(It);
+                if (Distance == K.m_OurDistance && (Target - K.m_OurTarget).Length() < 1.0e-6f) { Distance = K.m_Distance; Target = K.m_Target; }
+            }
+            return;
+        }
+        const float          Inv  = 1.0f / ViewScale;
+        const auto           Feet = BesideBox(BoxMin * Inv, BoxMax * Inv);
+        const clip_projector Project{ View.getW2C(), Min, Size };
+        ImVec2               Lo, Hi;
+        if (ScreenBounds(Feet, View.getPosition() * Inv, [&](const xmath::fvec3& P, ImVec2& S) { return Project(P * ViewScale, S); }, Lo, Hi)
+            && Lo.x >= Min.x && Lo.y >= Min.y && Hi.x <= Min.x + Size.x && Hi.y <= Min.y + Size.y) return;      // (it is in the view already)
+        const auto  A = BoxMin.Min((Feet - xmath::fvec3(half_width_v, 0, 0)) * ViewScale), B = BoxMax.Max((Feet + xmath::fvec3(half_width_v, height_v, 0)) * ViewScale);
+        const float V = View.getFov().m_Value, H = 2.0f * std::atan(Size.x / Size.y * std::tan(0.5f * V));
+        const float Was = Distance; const auto WasAt = Target;
+        Target = (A + B) * 0.5f; Distance = std::max(Distance, 0.55f * (B - A).Length() / std::sin(0.5f * std::min(V, H)));      // (a tenth of room round it)
+        F.m_Kept[&Distance] = { Was, WasAt, Distance, Target };
     }
 
     // A preview's figure, when the toggle is on: beside the box BoxMin..BoxMax (the mesh as the preview draws it), over the view's rectangle Min, Size.
