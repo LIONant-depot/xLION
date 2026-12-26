@@ -160,8 +160,6 @@ def test_lesson_5_animation_passes_the_sensors(traced_lesson5):
     assert not failures, f"the animation sensors FAIL on {KEEP.get('stamp', '?')} (trace kept: {trace}):\n  " + "\n  ".join(failures)
 
 
-@pytest.mark.xfail(strict=True, reason="2026-12-19: the UAL walk and jog loops do not close (the package compiler's loop gate REFUSED them): "
-                                       "the player pops at their loop seams and a foot dips 5 cm there. Drop this mark when they are fixed.")
 def test_lesson_5_player_has_no_pops(traced_lesson5):
     ac, trace = traced_lesson5
     chars, player = _play_characters(ac, trace)
