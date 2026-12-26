@@ -762,6 +762,8 @@ class Editor:
         key = "idle" if machine else "idle_own"
         deadline, quiet_since, same_since, last = time.monotonic() + timeout, None, time.monotonic(), None
         while True:
+            if self.proc is not None and not self.alive():      # (a dead editor never gets idle: this waited out the whole timeout for one)
+                raise EditorCrashed(f"editor died while its compiles were waited for (exit {self.describe_exit()}){self.crash_summary()}")
             snap = compile_snapshot(self)
             if snap[key]:
                 quiet_since = quiet_since or time.monotonic()
