@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -184,7 +185,23 @@ namespace xeditor::scale_reference
             ImGui::MarkIniSettingsDirty();
         }
         if (bOn) ImGui::PopStyleColor();
-        if (ImGui::IsItemHovered()) xeditor::hint::Text("Human scale reference (%s): a 1.8 m figure beside the mesh, to judge its size. It keeps its size when the mesh's Scale changes (the preview shows the Scale being edited before it is compiled). Every preview, remembered.", bOn ? "on" : "off");
+        if (ImGui::IsItemHovered()) xeditor::hint::Text("Human scale reference (%s): a 1.8 m figure beside the mesh, to judge its size, and the mesh's own height and length in numbers. It keeps its size when the mesh's Scale changes (the preview shows the Scale being edited before it is compiled). Every preview, remembered.", bOn ? "on" : "off");
+    }
+
+    // The size of what stands beside the figure, in numbers: a line as high as its box and one along its longer side on the ground, each with its meters (under one: centimeters)
+    template<typename T_PROJECT>
+    void DrawSize(ImDrawList& DL, const xmath::fvec3& Min, const xmath::fvec3& Max, T_PROJECT&& Project) noexcept
+    {
+        const xmath::fvec3 Size = Max - Min; const float Gap = 0.04f * std::max({ Size.m_X, Size.m_Y, Size.m_Z }), Mid = 0.5f * (Min.m_Z + Max.m_Z);
+        const auto Line = [&](const xmath::fvec3& A, const xmath::fvec3& B, ImVec2 Off)
+        {
+            ImVec2 a, b; const float L = (B - A).Length(); if (L < 1.0e-4f || !Project(A, a) || !Project(B, b)) return;
+            constexpr ImU32 Col = IM_COL32(235, 235, 235, 230); DL.AddLine(a, b, Col, 1.5f); DL.AddCircleFilled(a, 2.5f, Col); DL.AddCircleFilled(b, 2.5f, Col);
+            const std::string T = L < 1.0f ? std::format("{:.0f} cm", L * 100.0f) : std::format("{:.2f} m", L); const ImVec2 S = ImGui::CalcTextSize(T.c_str()), P(0.5f * (a.x + b.x) + Off.x * (0.5f * S.x + 8) - 0.5f * S.x, 0.5f * (a.y + b.y) + Off.y * (0.5f * S.y + 6) - 0.5f * S.y);
+            DL.AddRectFilled(ImVec2(P.x - 3, P.y - 1), ImVec2(P.x + S.x + 3, P.y + S.y + 1), IM_COL32(20, 20, 20, 170), 3.0f); DL.AddText(P, Col, T.c_str());
+        };
+        Line({ Max.m_X + Gap, Min.m_Y, Mid }, { Max.m_X + Gap, Max.m_Y, Mid }, ImVec2(1, 0));
+        if (Size.m_Z >= Size.m_X) Line({ Max.m_X + Gap, Min.m_Y, Min.m_Z }, { Max.m_X + Gap, Min.m_Y, Max.m_Z }, ImVec2(0, 1)); else Line({ Min.m_X, Min.m_Y, Max.m_Z + Gap }, { Max.m_X, Min.m_Y, Max.m_Z + Gap }, ImVec2(0, 1));
     }
 
     // A preview's figure, when the toggle is on: beside the box BoxMin..BoxMax (the mesh as the preview draws it), over the view's rectangle Min, Size.
@@ -196,7 +213,9 @@ namespace xeditor::scale_reference
         DL.PushClipRect(Min, ImVec2(Min.x + Size.x, Min.y + Size.y), true);
         const float          Inv = 1.0f / ViewScale;
         const clip_projector Project{ W2C, Min, Size };
-        Draw(DL, BesideBox(BoxMin * Inv, BoxMax * Inv), Eye * Inv, [&](const xmath::fvec3& P, ImVec2& S) { return Project(P * ViewScale, S); });
+        const auto           At = [&](const xmath::fvec3& P, ImVec2& S) { return Project(P * ViewScale, S); };
+        Draw(DL, BesideBox(BoxMin * Inv, BoxMax * Inv), Eye * Inv, At);
+        DrawSize(DL, BoxMin * Inv, BoxMax * Inv, At);
         DL.PopClipRect();
     }
 }
