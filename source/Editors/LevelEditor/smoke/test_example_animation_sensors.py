@@ -1,7 +1,7 @@
 """Lesson 5's animation, read by the animation sensors (animcheck: what a person would see, each sensor against motion capture). The editor
 writes every animated character's world bones each frame (XLION_ANIM_TRACE); after a scripted walk and run of the player the pedestal clips must
 have no FAIL, and the player must face where it goes and keep its feet planted. Run with XLION_PROJECT pointed at the example (as
-test_example_levels.py). animcheck comes from the xLION docs tools (XLION_ANIMCHECK, or ..\\xLION_Docs\\tools beside this repository) and needs
+test_example_levels.py). animcheck comes from the folder XLION_ANIMCHECK names, or else from a tools folder of a repository beside this one, and needs
 numpy: without either, the test is skipped.
 """
 import importlib.util
@@ -53,9 +53,10 @@ def _animcheck():
     except ImportError:
         pytest.skip("numpy is not installed (animcheck needs it)")
     here = Path(__file__).resolve()
-    tools = Path(os.environ.get("XLION_ANIMCHECK", here.parents[4].parent / "xLION_Docs" / "tools"))
-    if not (tools / "animcheck.py").exists():
-        pytest.skip(f"animcheck not found ({tools}); set XLION_ANIMCHECK")
+    asked, beside = os.environ.get("XLION_ANIMCHECK"), here.parents[4].parent
+    tools = Path(asked) if asked else next((p.parent for p in sorted(beside.glob("*/tools/animcheck.py"))), None)
+    if not tools or not (tools / "animcheck.py").exists():
+        pytest.skip(f"animcheck not found ({asked or beside / '*' / 'tools'}); set XLION_ANIMCHECK")
     sys.path.insert(0, str(tools))
     spec = importlib.util.spec_from_file_location("animcheck", tools / "animcheck.py")
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
