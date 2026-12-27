@@ -1,0 +1,25 @@
+# The Seat component
+
+Where a person sits on an animal. Put it on the animal itself, the entity with its Animation, or on a child of it. That is all it needs: the place on the back, its height and how far the legs have to open are measured from the animal's skin, and the person's own size from theirs. No riding animation is needed.
+
+## In the Inspector
+
+| | |
+|---|---|
+| `Name` | optional: a character asked for it by name rides this one |
+| `Along` | where on the back it is: 0 over the hips, 1 where the front legs hang from it |
+| `Offset` | metres from the skin there: X to the animal's left, Y out of its back (how thick a saddle is), Z toward its head |
+| `Turn` | degrees the rider is turned on it |
+| `Joint` | the joint it goes with; empty: the one of the back it is over |
+| `Rider` | who sits there now (read only) |
+| `Riders` | which characters of the level can ride it (read only) |
+
+## Who can ride it, before you press Play
+
+Select the Seat's entity and look at the Level view. A green ring shows the place and an arrow the way the rider faces, and one of the level's characters sits there as it will in the game. Click the ring to see the next one. When nobody can ride it, the view says why.
+
+## In the game
+
+`Locomotion.Action` takes `Ride` (the nearest seat), `Ride <Name>` and `GetOff`, from a script, the player's keys or the console alike. The rider goes where the animal goes, in every picture, with an upright back.
+
+For now getting on and off happens at once, without a movement for it, and the rider does not steer the animal: ask the animal itself to go somewhere.

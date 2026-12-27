@@ -85,7 +85,7 @@ The manuals are in this `documentation` folder:
 - [Save and Save All](Editors/save_and_save_all.md), [Transform hierarchy](Editors/transform_hierarchy.md),
   [Resource groups](Editors/resource_groups.md), [Disable tags](Editors/disable_tags.md),
   [System constraints](Editors/system_constraints.md), [Text component](Editors/text_component.md),
-  [Expression component](Editors/expression_component.md), [Handle component](Editors/handle_component.md).
+  [Expression component](Editors/expression_component.md), [Handle component](Editors/handle_component.md), [Seat component](Editors/seat_component.md).
 - Linux: [the Jenkins build](Linux/jenkins.md).
 
 ## If something goes wrong
