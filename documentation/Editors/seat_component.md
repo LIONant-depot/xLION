@@ -22,6 +22,6 @@ Select the Seat's entity and look at the Level view. A green ring shows the plac
 
 `Locomotion.Action` takes `Ride` (the nearest seat), `Ride <Name>` and `GetOff`, from a script, the player's keys or the console alike. The rider goes where the animal goes, in every picture, with an upright back.
 
-While the rider asks to go somewhere, with its stick or its course, the animal goes there: at its own walk when the rider asks for a walk, at its own run for a run. When the rider stops asking, the animal stops, and can be asked to go somewhere itself.
+While the rider asks to go somewhere, with its stick or its course, the animal goes there: at its own walk when the rider asks for a walk, at its next faster gait for a run (a trot, for a horse). Hold the run straight ahead for a moment and the animal goes over into its fastest gait. When the rider stops asking, the animal stops, and can be asked to go somewhere itself.
 
 For now getting on and off happens at once, without a movement for it.
