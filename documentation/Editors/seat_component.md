@@ -30,3 +30,5 @@ While the rider asks to go somewhere, with its stick or its course, the animal g
 `Ride` walks the rider to the nearer side of the animal. There they lay their hands on its back, push up, take one leg over and sit down. `GetOff` is the way back, on the side they came from if there is room to stand, else on the other side. With no room on either they stay up, and the log says so. The animal stands still meanwhile, and gives a little under the rider's weight.
 
 If the animal is hit, or `GetOff` is asked for, while the rider is still low on the way up, they go back down and stand beside it. Later in the climb they sit down first; asked to get off, they then do.
+
+A light push leaves the rider in the seat. A hard one throws them off, and they fall on at the speed they were riding, land, and get up. When the animal itself falls, its rider comes off it too. An animal that has lost its rider slows down and stands. For this the rider needs a `Ragdoll`; so does an animal that should be able to fall. A rider without one simply lets go when the animal falls.
