@@ -21,6 +21,10 @@ Select the Seat's entity and look at the Level view. A green ring shows the plac
 
 On both sides of the animal the view shows where the rider will stand to get on and off, and the way they take up. A place is green when there is room to stand, and red when something is in the way: a wall, a step, a hole. `Sides` says the same in words.
 
+## Two on one animal
+
+Put a second Seat on a child of the animal, with a `Name` and an `Along` of its own, closer to the hips for one who sits behind. Each seat has its own rider. The one who sits foremost steers; the others ride along, whatever their sticks ask. While somebody gets on or off, the animal stands still for them.
+
 ## In the game
 
 `Locomotion.Action` takes `Ride` (the nearest seat), `Ride <Name>` and `GetOff`, from a script, the player's keys or the console alike. The rider goes where the animal goes, in every picture, with an upright back. In the fastest gait they stand up a little over the seat and lean forward, and their legs take the animal's movement.
