@@ -599,6 +599,8 @@ namespace xeditor
 
         // Bump in an editor when its default layout changes: the saved layout of the old version is not reused (the dock space is built again)
         virtual int LayoutVersion() const noexcept { return 0; }
+        // The share of the middle column's height the bottom panels get when the layout is first built
+        virtual float BottomShare() const noexcept { return 0.3f; }
         virtual float LeftDockRatio() const noexcept { return 0.25f; }     // the left column's share of the width (an editor whose main panel is on the left takes more)
 
         struct panel
@@ -807,7 +809,7 @@ namespace xeditor
                 if (UsesDock(dock::bottom_wide)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Down, 0.32f, &BottomWide, &Rest); Center = Rest; }    // first: under everything
                 if (UsesDock(dock::left))  { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Left, LeftDockRatio(), &Left, &Rest); Center = Rest; }
                 if (UsesDock(dock::right)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Right, 0.35f, &Right, &Rest); Center = Rest; }
-                if (UsesDock(dock::bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Down, 0.3f, &Bottom, &Rest); Center = Rest; }
+                if (UsesDock(dock::bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Center, ImGuiDir_Down, BottomShare(), &Bottom, &Rest); Center = Rest; }
                 if (UsesDock(dock::left_bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Left, ImGuiDir_Down, 0.5f, &LeftBottom, &Rest); Left = Rest; }
                 if (UsesDock(dock::right_bottom)) { ImGuiID Rest; ImGui::DockBuilderSplitNode(Right, ImGuiDir_Down, 0.5f, &RightBottom, &Rest); Right = Rest; }
                 for (auto& P : m_Panels)
