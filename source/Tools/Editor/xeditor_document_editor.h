@@ -607,6 +607,7 @@ namespace xeditor
             dock                    m_Where;
             std::function<void()>   m_Render;       // the window's content
             ImGuiWindowFlags        m_Flags = 0;
+            std::function<bool()>   m_Shown;        // empty: always. Else asked every frame: false = this document has no use for the panel, and it is not there
         };
 
         T_DOC                                   m_Document;
@@ -695,9 +696,10 @@ namespace xeditor
         bool           isLoaded() const noexcept override { return m_Document.isLoaded(); }
 
         // A panel's title; the id suffix keeps two open editors' panels apart.
-        void AddPanel(const char* pName, dock Where, std::function<void()> Render, ImGuiWindowFlags Flags = 0) noexcept
+        // Shown: for a panel only some documents of the type have a use for (the model editor's Graph: models made from a parts file)
+        void AddPanel(const char* pName, dock Where, std::function<void()> Render, ImGuiWindowFlags Flags = 0, std::function<bool()> Shown = {}) noexcept
         {
-            m_Panels.push_back({ std::string(pName) + m_IdSuffix, Where, std::move(Render), Flags });
+            m_Panels.push_back({ std::string(pName) + m_IdSuffix, Where, std::move(Render), Flags, std::move(Shown) });
         }
 
         void OnCompilationState(xresource_editor::library_mgr&, xresource_editor::library::guid, xresource::full_guid Compiling, std::shared_ptr<xresource_editor::compilation::historical_entry::log>& Log) noexcept
@@ -830,6 +832,7 @@ namespace xeditor
 
             for (auto& P : m_Panels)
             {
+                if (P.m_Shown && !P.m_Shown()) continue;        // not for this document: no window, so no tab in front of another panel
                 ImGui::SetNextWindowClass(&WindowClass);
                 // A panel with no saved place (added to the editor after its layout was saved: the dock space above is not built again) joins a
                 // panel of its side, as a tab, instead of floating small in a corner
