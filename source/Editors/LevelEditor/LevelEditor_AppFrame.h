@@ -141,6 +141,12 @@ namespace level_editor
                 }
         }
 
+        // A note from the renderer for the person (xlionrender::UserNotice: a second Fog or Smoke in the level, a fifth fog box)
+        {
+            static std::uint32_t s_SeenNotice = 0;
+            if (xlionrender::NoticeSeq() != s_SeenNotice) { s_SeenNotice = xlionrender::NoticeSeq(); xeditor::NotifyToast(xlionrender::NoticeText()); }
+        }
+
         ResourceEditors.DropClosed();
 
         if (IdleLevel) IdleLevel->PumpBeforeFrame();
