@@ -7,6 +7,7 @@
 // xeditor::host, so `list` and Name\Command reach them like the Level; the two commands below are the guid-addressed way in.
 
 #include <fstream>
+#include "imgui_internal.h"      // (CaptureWindow -Panel: where a panel's window is)
 #include "dependencies/xLIONRender/src/xlionrender_env.h"      // (the environment switches: one answer to MSVC's C4996, header only)
 #include "plugins/xtexture.plugin/source/Editor/xtexture_editor.h"
 #include "plugins/xgeom_static.plugin/source/Editor/xgeom_static_editor.h"
@@ -48,6 +49,7 @@ namespace level_editor
         std::wstring                m_Path;
         std::vector<std::uint32_t>  m_Pixels;
         int                         m_Width = 0, m_Height = 0;
+        float                       m_Cut[4] = { 0, 0, 0, 0 };  // -Panel: the part of the window to keep, as parts of its width and height (x0 y0 x1 y1); all 0: the whole window
         int                         m_nBurst = 0;               // -Frames n: that many consecutive frames, kept in memory and written after the last (name_000 ...)
         std::vector<std::vector<std::uint32_t>> m_Burst;
 
@@ -81,6 +83,14 @@ namespace level_editor
         void Write() noexcept
         {
             if (m_Width <= 0 || m_Height <= 0 || m_Pixels.size() < static_cast<std::size_t>(m_Width) * m_Height) return;
+            if (m_Cut[2] > m_Cut[0] && m_Cut[3] > m_Cut[1])     // -Panel: only that part of the window
+            {
+                const int x0 = std::clamp(static_cast<int>(m_Cut[0] * m_Width + 0.5f), 0, m_Width - 1),  x1 = std::clamp(static_cast<int>(m_Cut[2] * m_Width + 0.5f), x0 + 1, m_Width);
+                const int y0 = std::clamp(static_cast<int>(m_Cut[1] * m_Height + 0.5f), 0, m_Height - 1), y1 = std::clamp(static_cast<int>(m_Cut[3] * m_Height + 0.5f), y0 + 1, m_Height);
+                std::vector<std::uint32_t> Part(static_cast<std::size_t>(x1 - x0) * (y1 - y0));
+                for (int y = y0; y < y1; ++y) std::copy_n(m_Pixels.data() + static_cast<std::size_t>(y) * m_Width + x0, x1 - x0, Part.data() + static_cast<std::size_t>(y - y0) * (x1 - x0));
+                m_Pixels = std::move(Part); m_Width = x1 - x0; m_Height = y1 - y0;
+            }
 
             // An xbitmap of raw pixels starts with the offset of its first mip: one slot ahead of the pixels. The alpha of a back buffer is
             // whatever the pipeline left there, so it is made opaque.
@@ -328,8 +338,8 @@ namespace level_editor::commands
     struct capture_window_cmd : xlevel::commands::level_query_command
     {
         capture_window_cmd(xundo::system& System, void* pDataBase) noexcept : xlevel::commands::level_query_command(System, "CaptureWindow", pDataBase) { RegisterArguments(); }
-        const char* getCommandHelp() const noexcept override { return "Saves a picture of the whole editor window (png, bmp, tga or jpg by the extension). The file appears when the next frame is presented. Usage: CaptureWindow -File path"; }
-        void RegisterArguments() noexcept override { m_hFile = m_Parser.addOption("File", "Where to write the picture", true, 1); m_hFrames = m_Parser.addOption("Frames", "n consecutive frames (name_000 ...), written after the last", false, 1); }
+        const char* getCommandHelp() const noexcept override { return "Saves a picture of the whole editor window, or with -Panel of one panel of the editor in front (png, bmp, tga or jpg by the extension). The file appears when the next frame is presented. Usage: CaptureWindow -File path [-Panel Preview]"; }
+        void RegisterArguments() noexcept override { m_hFile = m_Parser.addOption("File", "Where to write the picture", true, 1); m_hFrames = m_Parser.addOption("Frames", "n consecutive frames (name_000 ...), written after the last", false, 1); m_hPanel = m_Parser.addOption("Panel", "Only this panel, by the name on its tab (Preview, Graph, Description ...)", false, 1); }
         std::string Query() noexcept override
         {
             auto FileArg = m_Parser.getOptionArgAs<std::string>(m_hFile, 0);
@@ -337,9 +347,30 @@ namespace level_editor::commands
             const std::filesystem::path Path = xstrtool::To(std::get<std::string>(FileArg));
             if (Path.extension().empty()) return "CaptureWindow: the file needs an extension (png, bmp, tga or jpg)";
             if (g_WindowCapture.m_bPending) return "CaptureWindow: a capture is already waiting for the next frame";
+            float Cut[4] = { 0, 0, 0, 0 };
+            if (const auto Panel = m_Parser.getOptionArgAs<std::string>(m_hPanel, 0); std::holds_alternative<std::string>(Panel))
+            {   // the panel that shows now under that name (its window is "Name##id"; the panels of an editor behind another are not drawn)
+                const std::string Want = std::get<std::string>(Panel); std::string Shown; const ImGuiWindow* pHit = nullptr;
+                for (const ImGuiWindow* W : ImGui::GetCurrentContext()->Windows)
+                {
+                    if (!W->WasActive || W->Hidden || ((W->Flags & ImGuiWindowFlags_ChildWindow) && !W->DockIsActive) || (W->DockIsActive && !W->DockTabIsVisible)) continue;      // (a docked panel carries the child flag)
+                    std::string_view Name = W->Name; if (const auto Hash = Name.find("##"); Hash != std::string_view::npos) Name = Name.substr(0, Hash);
+                    if (Name.empty() || Name.find("Debug") == 0) continue;
+                    if (Name == Want) { pHit = W; break; }
+                    if (Shown.find(std::string(Name)) == std::string::npos) { Shown += Shown.empty() ? "" : ", "; Shown += Name; }
+                }
+                if (!pHit) return "CaptureWindow: no panel '" + Want + "' shows now. Showing: " + Shown;
+                const ImGuiViewport* V = ImGui::GetMainViewport();
+                if (V->Size.x <= 0 || V->Size.y <= 0) return "CaptureWindow: the window has no size";
+                Cut[0] = (pHit->InnerRect.Min.x - V->Pos.x) / V->Size.x; Cut[1] = (pHit->InnerRect.Min.y - V->Pos.y) / V->Size.y;
+                Cut[2] = (pHit->InnerRect.Max.x - V->Pos.x) / V->Size.x; Cut[3] = (pHit->InnerRect.Max.y - V->Pos.y) / V->Size.y;
+                for (float& c : Cut) c = std::clamp(c, 0.0f, 1.0f);
+                if (Cut[2] <= Cut[0] || Cut[3] <= Cut[1]) return "CaptureWindow: the panel '" + Want + "' has no size now";
+            }
             std::error_code Ec;
             if (Path.has_parent_path()) std::filesystem::create_directories(Path.parent_path(), Ec);
             std::filesystem::remove(Path, Ec);
+            std::copy_n(Cut, 4, g_WindowCapture.m_Cut);
             g_WindowCapture.m_Path     = Path.wstring();
             const auto Frames = m_Parser.getOptionArgAs<std::string>(m_hFrames, 0);
             g_WindowCapture.m_nBurst   = std::holds_alternative<std::string>(Frames) ? std::clamp(std::atoi(std::get<std::string>(Frames).c_str()), 1, 240) : 0;
@@ -347,7 +378,7 @@ namespace level_editor::commands
             g_WindowCapture.m_bPending = true;
             return g_WindowCapture.m_nBurst ? "CaptureWindow: queued, the files appear after the last of the frames" : "CaptureWindow: queued, the file appears when the next frame is presented";
         }
-        xcmdline::parser::handle m_hFile, m_hFrames;
+        xcmdline::parser::handle m_hFile, m_hFrames, m_hPanel;
     };
 
     struct noise_check_cmd : xlevel::commands::level_query_command
