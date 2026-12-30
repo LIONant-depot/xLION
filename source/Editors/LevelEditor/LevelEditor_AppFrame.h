@@ -144,7 +144,8 @@ namespace level_editor
         // A note from the renderer for the person (xlionrender::UserNotice: a second Fog or Smoke in the level, a fifth fog box)
         {
             static std::uint32_t s_SeenNotice = 0;
-            if (xlionrender::NoticeSeq() != s_SeenNotice) { s_SeenNotice = xlionrender::NoticeSeq(); xeditor::NotifyToast(xlionrender::NoticeText()); }
+            const char* pNotice = nullptr;      // (from the renderer's DLL: xlionrender_env.h's own copy here would never change)
+            if (const auto Seq = xlionrender::LatestNotice(&pNotice); Seq != s_SeenNotice) { s_SeenNotice = Seq; xeditor::NotifyToast(pNotice); }
         }
 
         ResourceEditors.DropClosed();
