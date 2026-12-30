@@ -7,6 +7,7 @@
 // xeditor::host, so `list` and Name\Command reach them like the Level; the two commands below are the guid-addressed way in.
 
 #include <fstream>
+#include "source/Tools/Editor/xeditor_frame_tasks.h"      // (run once a frame by the app frame)
 #include "imgui_internal.h"      // (CaptureWindow -Panel: where a panel's window is)
 #include "dependencies/xLIONRender/src/xlionrender_env.h"      // (the environment switches: one answer to MSVC's C4996, header only)
 #include "plugins/xtexture.plugin/source/Editor/xtexture_editor.h"

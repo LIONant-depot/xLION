@@ -382,6 +382,7 @@ namespace level_editor
         ximgui::actions::DrawPinnedCard(Actions);
         ximgui::actions::DrawStatusLine(Actions);
         level_editor::timeline_lab::Draw();            // the Timeline Lab's window when shown (TimelineLab -Show true)
+        xeditor::g_FrameTasks.Run();                   // every open editor's own upkeep, in front or not
         level_editor::finger::Draw();                  // the AI's finger, over everything (Finger command)
         Actions.EndFrame();
 
