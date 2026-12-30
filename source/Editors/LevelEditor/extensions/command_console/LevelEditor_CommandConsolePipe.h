@@ -188,8 +188,55 @@ namespace level_editor
         // "LevelEditor/Edit/..." / "LevelEditor/Query/..." xundo::history::Route() fallback this used to keep
         // for old scripts is gone along with LevelEditorHistory's "LevelEditor" registration
         // (LevelEditor_AppInit.h no longer calls AddSystem for it).
+        // Help that comes back as text (2026-12-30, for an AI that knows only this command line): "help" and "?" list every
+        // command with its one line; "help Name", "? Name", "Name -h" and "Name --help" say what that one command takes.
+        // (The commands' own "-h" prints to std::cout, which nobody at the pipe sees, and a missing option was answered first.)
         if (pHost)
+        {
+            std::string_view Line = Cmd;
+            while (!Line.empty() && (Line.back() == '\n' || Line.back() == '\r' || Line.back() == ' ')) Line.remove_suffix(1);
+            std::string_view Asked; bool bHelp = false;
+            if (Line == "help" || Line == "Help" || Line == "?") bHelp = true;
+            else if (Line.starts_with("help ") || Line.starts_with("Help ")) { bHelp = true; Asked = Line.substr(5); }
+            else if (Line.starts_with("? ")) { bHelp = true; Asked = Line.substr(2); }
+            else if (Line.find(' ') != std::string_view::npos && Line.find('"') == std::string_view::npos && (Line.ends_with(" -h") || Line.ends_with(" --help") || Line.ends_with(" --h")))
+            { bHelp = true; Asked = Line.substr(0, Line.find(' ')); }
+            while (!Asked.empty() && Asked.front() == ' ') Asked.remove_prefix(1);
+            if (bHelp)
+            {
+                const auto All = pHost->routable_commands();
+                if (Asked.empty())
+                {
+                    Out = "Every command, one line each. 'help Name' says what one command takes. A command of an open editor is written Editor\\Command (the editors are at the end; 'list' names them).\n";
+                    for (auto& C : All)
+                    {
+                        // one line: the help up to its "Usage:"
+                        std::string_view H = C.m_Help; if (const auto U = H.find(" Usage:"); U != std::string_view::npos) H = H.substr(0, U);
+                        if (const auto N = H.find('\n'); N != std::string_view::npos) H = H.substr(0, N);
+                        Out += H.empty() ? C.m_FullName + "\n" : std::format("{} - {}\n", C.m_FullName, H);
+                    }
+                    return Out;
+                }
+                // the whole name ("bench\PartsMistakes", "CreateAsset"), or the bare name of a command of any open editor
+                for (auto& C : All)
+                {
+                    const auto Slash = C.m_FullName.rfind('\\');
+                    const std::string_view Bare = Slash == std::string::npos ? std::string_view(C.m_FullName) : std::string_view(C.m_FullName).substr(Slash + 1);
+                    if (C.m_FullName != Asked && Bare != Asked) continue;
+                    Out += std::format("{}\n  {}\n", C.m_FullName, C.m_Help.empty() ? std::string("(this command has no description)") : C.m_Help);
+                }
+                if (!Out.empty()) return Out;
+                // not found: the names that hold the word, so that a wrong spelling leads somewhere
+                std::string Lower(Asked); for (auto& c : Lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                for (auto& C : All)
+                {
+                    std::string L = C.m_FullName; for (auto& c : L) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    if (L.find(Lower) != std::string::npos) Out += "  " + C.m_FullName + "\n";
+                }
+                return std::format("There is no command '{}'.{}", Asked, Out.empty() ? std::string(" 'help' lists every command.\n") : " Did you mean:\n" + Out);
+            }
             return pHost->dispatch(Cmd);
+        }
 
 
 

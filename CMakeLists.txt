@@ -816,6 +816,8 @@ endif()
 add_executable(xeditorcli "source/Tools/Editor/xeditorcli.cpp")
 set_target_properties(xeditorcli PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_include_directories(xeditorcli PRIVATE "${CMAKE_SOURCE_DIR}")
+add_dependencies(xLION xeditorcli)      # built with the editor and found next to it: it is how a script or an AI sends the editor a command
+
 
 # The ECS link gate (see documentation/Editors/ecs_link_gate.md): the headless editor built exactly like
 # xLION_Headless but linked WITHOUT LIONCore.dll and LIONRender.dll. The headers still say dllimport
