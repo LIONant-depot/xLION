@@ -35,6 +35,7 @@
 
 #include "plugins/xlevel.plugin/source/Editor/xlevel_commands_viewport_tools.h"
 #include "plugins/xlevel.plugin/source/Editor/xlevel_commands_parts_collision.h"
+#include "plugins/xlevel.plugin/source/Editor/xlevel_commands_parts_lights.h"
 
 #include "plugins/xscene.plugin/source/Editor/xscene_commands_scene_organization.h"
 

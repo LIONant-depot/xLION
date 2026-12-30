@@ -88,6 +88,7 @@ namespace level_editor
         xscene::commands::set_entity_reference_cmd          CmdSetEntityReference;
         xlevel::commands::edit_tool_query_cmd               CmdEditTool;
         xlevel::commands::collision_from_parts_query_cmd    CmdCollisionFromParts;  // a parts model's collision shapes onto the selected entity
+        xlevel::commands::lights_from_parts_query_cmd       CmdLightsFromParts;     // a parts model's lamps onto the selected entity, as one component of it
         xlevel::commands::scale_reference_query_cmd         CmdScaleReference;    // Name\ScaleReference: the viewport's human figures (editor only)
         xscene::commands::instantiate_prefab_cmd            CmdInstantiatePrefab;
         xscene::commands::move_to_folder_cmd                CmdMoveToFolder;
@@ -213,6 +214,7 @@ namespace level_editor
         , CmdSetEntityReference(Level, pScene)
         , CmdEditTool(Level, pEditor)
         , CmdCollisionFromParts(Level, pEditor)
+        , CmdLightsFromParts(Level, pEditor)
         , CmdScaleReference(Level, pEditor)
         , CmdInstantiatePrefab(Level, pScene)
         , CmdMoveToFolder(Level, pScene)
