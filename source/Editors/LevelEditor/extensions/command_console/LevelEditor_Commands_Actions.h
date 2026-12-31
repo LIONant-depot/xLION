@@ -142,9 +142,13 @@ namespace level_editor::commands
         run_action_query_cmd(xundo::system& System, void*) noexcept : query_command_base(System, "RunAction", nullptr) { RegisterArguments(); }
         const char* getCommandHelp() const noexcept override
         {
-            return "Runs a live action by its path, as the menu item or key would. Replies 'Ran <path>' or why it did not run. Usage: RunAction -Path Level/Save";
+            return "Runs a live action by its path, as the menu item or key would. With two editors of one kind open (two Levels), -In names the one meant by its tab's title; without it the action goes where the person is working, or to the one editor on screen, and is refused when two fit. Replies 'Ran <path> in <editor>' or why it did not run. Usage: RunAction -Path Level/Save [-In Soccer]";
         }
-        void RegisterArguments() noexcept override { m_hPath = m_Parser.addOption("Path", "The action's path (see ListActions)", true, 1); }
+        void RegisterArguments() noexcept override
+        {
+            m_hPath = m_Parser.addOption("Path", "The action's path (see ListActions)", true, 1);
+            m_hIn   = m_Parser.addOption("In",   "The editor it is meant for, by its tab's title (a Level's or a resource's name, as 'list' gives them)", false, 1);
+        }
         std::string Query() noexcept override
         {
             auto* pCtx = ActionContext();
@@ -152,10 +156,14 @@ namespace level_editor::commands
             auto Arg = m_Parser.getOptionArgAs<std::string>(m_hPath, 0);
             if (std::holds_alternative<xerr>(Arg)) return "RunAction: bad arguments";
             const auto& Path = std::get<std::string>(Arg);
-            const auto Why = pCtx->RunPath(Path);
-            return Why.empty() ? std::format("Ran {}", Path) : std::format("{} did not run: {}", Path, Why);
+            auto InArg = m_Parser.getOptionArgAs<std::string>(m_hIn, 0);
+            const std::string In = std::holds_alternative<xerr>(InArg) ? std::string{} : std::get<std::string>(InArg);
+            std::string RanOn;
+            const auto Why = pCtx->RunPath(Path, In, &RanOn);
+            if (!Why.empty()) return std::format("{} did not run: {}", Path, Why);
+            return RanOn.empty() ? std::format("Ran {}", Path) : std::format("Ran {} in {}", Path, RanOn);
         }
-        xcmdline::parser::handle m_hPath;
+        xcmdline::parser::handle m_hPath, m_hIn;
     };
 
     struct bind_key_query_cmd : xundo::query_command_base

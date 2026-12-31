@@ -69,8 +69,8 @@ def test_run_action_by_path(editor):
 
 
 def test_viewport_tool_actions_run(editor):
-    assert editor.cmd("RunAction -Path Level/Viewport/ToolMove") == "Ran Level/Viewport/ToolMove"
-    assert editor.cmd("RunAction -Path Level/Viewport/ToolSelect") == "Ran Level/Viewport/ToolSelect"
+    assert editor.cmd("RunAction -Path Level/Viewport/ToolMove") .startswith("Ran Level/Viewport/ToolMove")
+    assert editor.cmd("RunAction -Path Level/Viewport/ToolSelect") .startswith("Ran Level/Viewport/ToolSelect")
 
 
 def test_action_problems_are_reported(editor):
@@ -231,3 +231,33 @@ def test_keys_of_editors_that_are_not_open_can_be_configured(editor):
         editor.cmd("ResetKey -Path Editor/Compile", allow_disk=True)
         editor.cmd("ResetKey -Path Assets/Delete", allow_disk=True)
     assert "ActionProblems" in editor.commands()
+
+
+def test_run_action_says_which_editor_it_ran_in_and_takes_its_name(level):
+    """Two Levels open have the same action paths. RunAction answers which editor it ran in; -In names the one meant (a program driving the
+    editor must not depend on where a person clicked); a name that has no such action is refused with the editors that do."""
+    from test_entity_duplicate import _second_level, _set_position_x, _with_transform
+    ed = level.ed
+    entity = _with_transform(level)
+    _set_position_x(level, entity, "4")
+    level.ok(f"Select -Scene {level.scene} -Id {entity}")
+    assert ed.cmd("RunAction -Path Level/Entity/Copy") == f"Ran Level/Entity/Copy in {level.name}"
+    first_before = set(level.entities())
+    other = _second_level(level)
+    try:
+        other_before = set(other.entities())
+        made = lambda: (len(set(level.entities()) - first_before), len(set(other.entities()) - other_before))
+
+        assert ed.cmd(f"RunAction -Path Level/Entity/Paste -In {level.name}") == f"Ran Level/Entity/Paste in {level.name}"
+        assert made() == (1, 0), "the Level named, though the other one is in front"
+        assert ed.cmd(f"RunAction -Path Level/Entity/Paste -In {other.name}") == f"Ran Level/Entity/Paste in {other.name}"
+        assert made() == (1, 1)
+        assert ed.cmd("RunAction -Path Level/Entity/Paste") == f"Ran Level/Entity/Paste in {other.name}", "without a name: the one on screen"
+        assert made() == (1, 2)
+
+        reply = ed.cmd("RunAction -Path Level/Entity/Paste -In Nobody")
+        assert "did not run" in reply and level.name in reply and other.name in reply, reply
+        assert made() == (1, 2)
+        assert ed.cmd("RunAction -Path No/Such") == "No/Such did not run: no live action with that path"
+    finally:
+        other.cmd("Close -Save 0")
