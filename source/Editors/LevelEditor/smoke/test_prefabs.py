@@ -74,6 +74,11 @@ def _addable_component(level, entity: str, avoid=()):
         if not m or m[3] in have or m[3] in avoid or "builder" in m[2] or m[3].startswith("editor_"):
             continue
         if level.cmd(f"AddComponent -Scene {level.scene} -Id {entity} -Component {m[1]}") == "":
+            # (one change asked, one change made: a type that brings a companion along - a PhysicsJoint its RenderTransform, xscene df5d820 - is two
+            #  true overrides, so the counts of these tests would be one too many. It is taken back and the next type is tried, 2026-12-31)
+            if len(_components(level, entity) - have) > 1:
+                assert level.cmd("Undo") == "Undone"
+                continue
             return m[1], m[3]
     raise AssertionError("no component could be added to the instance")
 

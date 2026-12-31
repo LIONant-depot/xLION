@@ -90,6 +90,12 @@ def skin_size(asset: str) -> list[float]:
     return [float(x) for x in re.search(r"Size (\S+) (\S+) (\S+)", (log_of("GeomSkin", asset) / "Log.txt").read_text(errors="replace")).groups()]
 
 
+def manifest_scale(text: str) -> float:
+    """The X of the compiled skeleton's PreTransformScale, as the manifest writes it (a float's bits in hex)."""
+    import struct
+    return struct.unpack("<f", struct.pack("<I", int(re.search(r'"bone_manifest/PreTransformScale/X"\s+;f32\s+#([0-9A-F]{8})', text)[1], 16)))[0]
+
+
 def test_scaling_the_skeleton_recompiles_the_skin_and_its_animations(editor, skin):
     """The skeleton is the master: the user scales it (its PreTransform, saved to its descriptor) and the editor compiles the skeleton, the skin (its mesh in
     the skeleton's space) and the animations (their root keys) again, with nothing else done by hand."""
@@ -101,6 +107,7 @@ def test_scaling_the_skeleton_recompiles_the_skin_and_its_animations(editor, ski
     before = skin_size(asset)
     stamps = {name: (log_of(kind, guid) / "Log.txt").stat().st_mtime_ns for name, kind, guid in (("skin", "GeomSkin", asset), ("skeleton", "Skeleton", skeletons[0]), ("package", "AnimPackage", packages[0]))}
 
+    scale_was = manifest_scale((log_of("Skeleton", skeletons[0]) / "AnimPackage.txt").read_text(errors="replace"))
     v = int(skeletons[0], 16)
     descriptor = PROJECT / "Descriptors/Skeleton" / f"{v & 0xFF:02X}" / f"{(v >> 8) & 0xFF:02X}" / f"{v:X}.desc" / "Descriptor.txt"
     text, n = re.subn(r'("Skeleton/PreTransform/Scale/[XYZ]"\s+;f32\s+)#3F800000', r"\1#3C23D70A", descriptor.read_text())     # 0.01
@@ -116,7 +123,8 @@ def test_scaling_the_skeleton_recompiles_the_skin_and_its_animations(editor, ski
         time.sleep(0.5)
     assert all(now[k] > stamps[k] for k in now), f"compiled again after the skeleton changed: { {k: now[k] > stamps[k] for k in now} }"
     manifest = (log_of("Skeleton", skeletons[0]) / "AnimPackage.txt").read_text(errors="replace")
-    assert re.search(r'"bone_manifest/PreTransformScale/X"\s+;f32\s+#3C23D70A', manifest), "the skeleton was compiled with the new scale"
+    # (a new skeleton turns its file's units into metres first - AutoUnits, xskeleton 508f87e, 2026-12-25 - so the compiled scale is 0.01 of what it was, not 0.01 itself)
+    assert abs(manifest_scale(manifest) - 0.01 * scale_was) <= 1e-6 * max(1.0, scale_was), f"the skeleton was compiled with the new scale: {scale_was} -> {manifest_scale(manifest)}"
     after = skin_size(asset)
     assert all(abs(a - b * 0.01) <= b * 0.0002 + 1e-4 for a, b in zip(after, before)), f"the mesh follows the skeleton: {before} -> {after}"
     assert editor.alive()
