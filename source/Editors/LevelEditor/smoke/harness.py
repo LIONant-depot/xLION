@@ -721,7 +721,13 @@ class Editor:
     def commands(self) -> list[str]:
         """Workspace command names, in the order `help` prints them."""
         lines = self.cmd("help").splitlines()
-        return [l.strip() for l in lines[1:lines.index("Sessions:")]] if "Sessions:" in lines else []
+        if "Sessions:" in lines: return [l.strip() for l in lines[1:lines.index("Sessions:")]]      # (the layout before 2026-12-30)
+        # Since 9ac2a99 help is one line for each command, "Name - what it does", and the commands of the open editors come at the end
+        # as "Editor\Name". The workspace's own are those without a backslash in the name. An answer that holds none is not a list:
+        # say so (an empty list made a test fail far from the cause).
+        names = [n for n in (l.split(" - ", 1)[0].strip() for l in lines[1:]) if n and "\\" not in n and " " not in n]
+        assert names, f"help did not come back as a list of commands: {lines[:2]}"
+        return names
 
     def sessions(self) -> list[Session]:
         out = []
