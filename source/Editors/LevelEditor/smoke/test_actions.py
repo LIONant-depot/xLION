@@ -166,6 +166,10 @@ def test_binding_a_key_another_action_has_is_reported(editor):
 
 def test_a_keymap_can_be_saved_and_used_as_a_base(editor):
     """My keys saved as a keymap in the project, which anyone's own file can then sit on (the keymap page's 'Based on' and 'Save my keys as it')."""
+    # SmokeShared is a file of the project that people share: what it held is put back (2026-12-31: a run left it changed in the main checkout)
+    import harness
+    shared = harness.PROJECT / "Project.config" / "Keymaps" / "SmokeShared.keymap.txt"
+    held = shared.read_bytes() if shared.exists() else None
     try:
         editor.cmd("BindKey -Path Level/Redo -Keys F9", allow_disk=True)
         assert editor.cmd("SaveKeymapAs -Name SmokeShared", allow_disk=True) == "Saved as SmokeShared"
@@ -180,6 +184,8 @@ def test_a_keymap_can_be_saved_and_used_as_a_base(editor):
     finally:
         editor.cmd("UseKeymap", allow_disk=True)
         editor.cmd("ResetKey -Path Level/Redo", allow_disk=True)
+        if held is not None: shared.write_bytes(held)
+        elif shared.exists(): shared.unlink()
 
 
 @pytest.mark.parametrize("type_name", ["GeomStatic", "AnimPackage"])

@@ -367,3 +367,47 @@ def test_paste_after_the_copied_entity_is_gone_still_pastes(level):
     reply = level.ed.cmd("RunAction -Path Level/Entity/Paste")
     assert "did not run" not in reply, reply
     assert len(set(level.entities()) - before) == 1
+
+
+def _second_level(level):
+    """The Soccer Level opened BESIDE the test's Level (the level fixtures close what is open, so two of them cannot be used together)."""
+    import itertools
+    from conftest import SOCCER_LEVEL, Level
+    ed = level.ed
+    guid, name = next((g, n) for g, n in ed.levels() if g.lstrip("0").upper() == SOCCER_LEVEL.lstrip("0"))
+    ed.cmd(f"OpenLevel -Level {guid} -Save 0", timeout=240)
+    ed.wait_for("GetPlayState", r"Building=false", timeout=240)
+    scenes = [(m[1], m[2].strip()) for l in ed.cmd(f"{name}\\ListScenes").splitlines() if (m := re.match(r"(\w{16})\s+(.*)", l))]
+    assert scenes, f"{name} has no scene open"
+    return Level(ed, guid, name, scenes, itertools.count(0x900))
+
+
+def test_a_clip_is_pasted_into_another_level(level):
+    """Copied in one Level, pasted into a Scene of another one that is open beside it: the entities and their values come, a child stays under its
+    pasted parent, and the pasted root has no parent (what it pointed at outside itself is not in that Scene)."""
+    outer = _with_transform(level)
+    parent = _with_transform(level, outer)
+    child = _with_transform(level, parent)
+    _set_position_x(level, parent, "4")
+    _set_position_x(level, child, "7")
+    clip = _copy(level, parent)
+
+    game_level = _second_level(level)
+    assert game_level.scene != level.scene
+    before = set(game_level.entities())
+    new = f"7E57{next(game_level._ids):04X}"
+    game_level.ok(f"PasteEntity -Scene {game_level.scene} -Clip {clip} -NewId {new}")
+    made = set(game_level.entities()) - before
+    assert len(made) == 2 and new in made, made
+    (new_child,) = made - {new}
+    assert _position_x(game_level, new) == 4.0 and _position_x(game_level, new_child) == 7.0
+    assert _parent_handle(game_level, new) == "", "its parent was an entity of the other Level"
+    assert _parent_handle(game_level, new_child) != ""
+    assert parent in level.entities() and child in level.entities(), "the Level it was copied from is untouched"
+
+    assert game_level.cmd("Undo") == "Undone"
+    assert set(game_level.entities()) == before
+    assert game_level.cmd("Redo") == "Redone"
+    assert set(game_level.entities()) - before == made
+    assert game_level.cmd("Undo") == "Undone"
+    game_level.cmd("Close -Save 0")
