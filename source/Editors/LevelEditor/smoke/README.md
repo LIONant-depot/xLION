@@ -12,8 +12,10 @@ python -m pytest -q --exe <path>        # a different build
 python -m pytest -q --update-golden     # accept a deliberate change to the command list
 ```
 
-Build first (MSBuild `Build\xLION.vs2022\xLION.sln`, target `xLION`, config `Debug`), and close any running
-editor - the pipe (`\\.\pipe\xEditor_Console`) admits one server.
+Build first (MSBuild `Build\xLION.vs2022\xLION.sln`, target `xLION`, config `Debug`), and close this
+workspace's editor if one is running: the tests work in the project it has open, and refuse to start beside it. On Windows the tests' editors
+listen on a pipe of their own for each workspace, so another workspace's editor or test run does not matter (`XEDITOR_PIPE` names another). `XEDITOR_RECORD=<file>` makes them
+write there which editor they have running.
 
 The `level` fixture (`conftest.py`) opens the project's MyTestLevel (`6162BB6775AC3293`, its Physics scene) by its guid;
 `game_level` the Soccer Level.

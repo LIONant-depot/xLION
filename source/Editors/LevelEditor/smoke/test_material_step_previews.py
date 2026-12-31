@@ -41,7 +41,8 @@ def test_rendered_previews_follow_their_inputs():
     try:
         assert cv.C("StepPreviews -On true") == "StepPreviews: on"
         add, inputs = guid(cv, "Vec4_Add"), guid(cv, "Input__Vertex_Variants")
-        cv.C("SelectStep -Node @Vec4_Add")                 # on the screen: it asks for its picture
+        wait_current(cv, inputs, 1)
+        cv.C("SelectStep -Node @Vec4_Add -Show true")      # brought onto the screen (a laptop's window is too small for all of them): it asks for its picture
         p = wait_current(cv, add, 1)
         assert p[inputs][0] == "current", p                # a source step renders too
         before = p[inputs][1]

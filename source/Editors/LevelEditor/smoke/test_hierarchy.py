@@ -182,7 +182,7 @@ def test_every_level_of_the_project_opens_and_is_drawn(editor):
     """Opening a level while it is still being built (its entities and their children are still being resolved) must not take the draw down: the transform system only follows children that are alive."""
     for guid, name in editor.levels():
         editor.cmd("Close -Save 0")
-        reply = editor.cmd(f"OpenLevel -Level {guid} -Save 0")
+        reply = editor.cmd(f"OpenLevel -Level {guid} -Save 0", timeout=600)      # (a Level with scripts opens once its Game.dll is built: over 30 s the first time)
         assert reply.startswith("Opened Level"), (name, reply)
         editor.wait_for("GetPlayState", r"Building=false", timeout=240)
         time.sleep(1.5)                                     # frames are drawn while it settles
