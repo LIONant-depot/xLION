@@ -54,6 +54,8 @@ namespace level_editor
         xscene::commands::create_entity_cmd                 CmdCreateEntity;
         xscene::commands::delete_entity_cmd                 CmdDeleteEntity;
         xscene::commands::duplicate_entity_cmd              CmdDuplicateEntity;
+        xscene::commands::copy_entity_query_cmd             CmdCopyEntity;
+        xscene::commands::paste_entity_cmd                  CmdPasteEntity;
         xlevel::commands::close_scene_cmd                   CmdCloseScene;
         xlevel::commands::add_scene_cmd                     CmdAddScene;
         xlevel::commands::remove_scene_cmd                  CmdRemoveScene;
@@ -181,6 +183,8 @@ namespace level_editor
         , CmdCreateEntity(Level, pScene)
         , CmdDeleteEntity(Level, pScene)
         , CmdDuplicateEntity(Level, pScene)
+        , CmdCopyEntity(Level, pScene)
+        , CmdPasteEntity(Level, pScene)
         , CmdCloseScene(Level, pEditor)
         , CmdAddScene(Level, pEditor)
         , CmdRemoveScene(Level, pEditor)

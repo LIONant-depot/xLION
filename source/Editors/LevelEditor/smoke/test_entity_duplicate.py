@@ -266,10 +266,104 @@ def test_paste_makes_a_copy_with_children_each_time_and_undo_takes_one_back(leve
     assert set(level.entities()) - before == first
 
 
-def test_paste_says_why_not_when_the_copied_entity_is_gone(level):
+# ---- the clip is a snapshot (CopyEntity, PasteEntity, Cut) ----------------------------------------------------------------------------------------
+
+def _copy(level, entity: str) -> str:
+    reply = level.cmd(f"CopyEntity -Scene {level.scene} -Id {entity}")
+    m = re.search(r"clip (\d+)", reply)
+    assert m, reply
+    return m[1]
+
+
+def _paste(level, clip: str) -> str:
+    new = _free_id(level)
+    level.ok(f"PasteEntity -Scene {level.scene} -Clip {clip} -NewId {new}")
+    return new
+
+
+def test_a_paste_is_the_entity_as_it_was_when_it_was_copied(level):
+    entity = _with_transform(level)
+    _set_position_x(level, entity, "4")
+    before = set(level.entities())
+    clip = _copy(level, entity)
+    assert set(level.entities()) == before, "CopyEntity changes nothing in the scene"
+    _set_position_x(level, entity, "9")                      # changed after the copy
+    pasted = _paste(level, clip)
+    assert _position_x(level, pasted) == 4.0 and _position_x(level, entity) == 9.0
+    assert _components(level, pasted) == _components(level, entity)
+    _undo(level)
+    assert pasted not in level.entities()
+    _redo(level)
+    assert _position_x(level, pasted) == 4.0, "a Redo reads the clip again"
+
+
+def test_a_paste_works_after_the_copied_entity_was_deleted(level):
+    parent = _with_transform(level)
+    child = _with_transform(level, parent)
+    _set_position_x(level, child, "6")
+    clip = _copy(level, parent)
+    level.ok(f"DeleteEntity -Scene {level.scene} -Id {parent}")
+    before = set(level.entities())
+    pasted = _paste(level, clip)
+    made = set(level.entities()) - before
+    assert len(made) == 2 and pasted in made, made
+    (pasted_child,) = made - {pasted}
+    assert _position_x(level, pasted_child) == 6.0
+    assert _parent_handle(level, pasted_child) != "", "the child hangs under the pasted parent"
+    assert "no such clip" in level.cmd(f"PasteEntity -Scene {level.scene} -Clip 99999 -NewId {_free_id(level)}")
+
+
+def test_a_child_copied_alone_goes_back_under_its_parent_and_stands_alone_when_the_parent_is_gone(level):
+    parent = _with_transform(level)
+    child = _with_transform(level, parent)
+    clip = _copy(level, child)
+    beside = _paste(level, clip)
+    assert _parent_handle(level, beside) == _parent_handle(level, child) != ""
+    level.ok(f"DeleteEntity -Scene {level.scene} -Id {parent}")
+    alone = _paste(level, clip)
+    assert alone in level.entities() and _parent_handle(level, alone) == ""
+
+
+def test_cut_takes_the_entity_away_in_one_undo_step_and_paste_brings_a_copy(level):
+    assert "Ctrl+X" in _action_line(level, "Level/Entity/Cut")
+    parent = _with_transform(level)
+    child = _with_transform(level, parent)
+    _set_position_x(level, parent, "3")
+    level.ok(f"Select -Scene {level.scene} -Id {parent}")
+    before = set(level.entities())
+
+    assert "did not run" not in level.ed.cmd("RunAction -Path Level/Entity/Cut")
+    assert before - set(level.entities()) == {parent, child}
+    _undo(level)
+    assert set(level.entities()) == before, "one Undo brings the cut entity back"
+    _redo(level)
+    assert before - set(level.entities()) == {parent, child}
+
+    assert "did not run" not in level.ed.cmd("RunAction -Path Level/Entity/Paste")
+    made = set(level.entities()) - (before - {parent, child})
+    assert len(made) == 2, made
+    assert 3.0 in {_position_x(level, e) for e in made}
+
+
+def test_a_pasted_entity_is_saved_and_read_back(level, level_files_restored):
+    entity = _with_transform(level)
+    _set_position_x(level, entity, "5")
+    clip = _copy(level, entity)
+    level.ok(f"DeleteEntity -Scene {level.scene} -Id {entity}")
+    pasted = _paste(level, clip)
+    _undo(level); _redo(level)
+    _saves_again(level)
+    _reload(level)
+    assert pasted in level.entities() and entity not in level.entities() and _position_x(level, pasted) == 5.0
+    _saves_again(level)
+
+
+def test_paste_after_the_copied_entity_is_gone_still_pastes(level):
     entity = _with_transform(level)
     level.ok(f"Select -Scene {level.scene} -Id {entity}")
     level.ed.cmd("RunAction -Path Level/Entity/Copy")
     level.ok(f"DeleteEntity -Scene {level.scene} -Id {entity}")
+    before = set(level.entities())
     reply = level.ed.cmd("RunAction -Path Level/Entity/Paste")
-    assert "the copied entity is gone" in reply, reply
+    assert "did not run" not in reply, reply
+    assert len(set(level.entities()) - before) == 1
