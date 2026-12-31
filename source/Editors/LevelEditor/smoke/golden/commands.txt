@@ -20,6 +20,7 @@ DescribeLevel
 EmptyTrash
 Exit
 ExplainLastKey
+FileDrag
 Finger
 GeomResidency
 GetBrowserState
