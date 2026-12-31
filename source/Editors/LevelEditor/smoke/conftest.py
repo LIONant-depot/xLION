@@ -10,6 +10,7 @@ test that caused it (the exit code is in the failure) instead of every test afte
 from __future__ import annotations
 
 import itertools
+import os
 import shutil
 import time
 import re
@@ -24,6 +25,12 @@ from harness import DEFAULT_EXE, GOLDEN_DIR, Editor, vulkan_messages_from_text
 def pytest_configure(config):
     config.addinivalue_line("markers", "no_editor: the test needs no editor (it is not started for it)")
     import harness
+    # The windows' layout of a run is its own file, new each run: the person's (Assets/imgui_level_editor.ini) is not written by tests, and a tab left
+    # in front in it (Game, over Editor) does not change what they see
+    layout = harness.SMOKE_DIR / ".logs" / "layout.ini"
+    layout.parent.mkdir(exist_ok=True)
+    layout.unlink(missing_ok=True)
+    os.environ["XLION_LAYOUT"] = str(layout)
     harness.DEFAULT_EXE = Path(config.getoption("--exe"))        # the tests that start other executables of the same build (sibling()) follow --exe
     config.addinivalue_line("markers", "needs_window: the test needs the graphical editor (a window, ImGui state, text and font rendering); skipped when --exe is a headless editor")
 

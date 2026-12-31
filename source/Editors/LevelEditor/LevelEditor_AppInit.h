@@ -328,7 +328,10 @@ namespace level_editor
                 if (!bHeadless)
                 {
                     ImGuiIO& io = ImGui::GetIO();
-                    static std::string IniSave = std::format("{}/Assets/imgui_level_editor.ini", xstrtool::To(szFileName));
+                    // XLION_LAYOUT=<file>: another file for the windows' layout - the smoke tests use their own, so that they neither depend on the
+                    // person's (a Level whose Game tab was left in front never draws its Editor view: DescribeScene "not rendered yet") nor write it
+                    const char* pLayout = xlionrender::Env("XLION_LAYOUT");
+                    static std::string IniSave = pLayout && *pLayout ? std::string(pLayout) : std::format("{}/Assets/imgui_level_editor.ini", xstrtool::To(szFileName));
                     io.IniFilename = IniSave.c_str();
                 }
             }
