@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import ctypes
+import json
 import re
 import shutil
 import signal
@@ -21,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 if os.name == "nt":
     from ctypes import wintypes
 from dataclasses import dataclass
@@ -29,7 +31,12 @@ from typing import Optional
 
 # Windows: a named pipe. Linux: an AF_UNIX stream socket (one request per connection, same framing), at $XEDITOR_PIPE or the default
 # path the editor uses. Set XEDITOR_PIPE (to a path of your own) to run more than one editor on a machine, e.g. parallel CI jobs.
-PIPE = os.environ.get("XEDITOR_PIPE") or (r"\\.\pipe\xEditor_Console" if os.name == "nt" else "/tmp/xEditor_Console.sock")     # (Windows too: e.g. \\.\pipe\xEditor_Console_ai)
+# On Windows the tests' own default is a pipe a workspace (this xLION folder: its parent's name and a number made of its path), not the one an editor
+# started by hand listens on: two workspaces on one machine shared that one, and one's tests ended the other's (110 errors, 2026-12-31).
+PERSONS_PIPE = r"\\.\pipe\xEditor_Console" if os.name == "nt" else "/tmp/xEditor_Console.sock"
+_ROOT = Path(__file__).resolve().parents[4]
+PIPE = os.environ.get("XEDITOR_PIPE") or (rf"\\.\pipe\xEditor_Console_tests_{re.sub(r'[^A-Za-z0-9]', '_', _ROOT.parent.name)}_{zlib.crc32(str(_ROOT).lower().encode()):08x}" if os.name == "nt" else PERSONS_PIPE)
+os.environ["XEDITOR_PIPE"] = PIPE       # (what the tests start - editors, xeditorcli - takes it from here)
 SMOKE_DIR = Path(__file__).resolve().parent
 GOLDEN_DIR = SMOKE_DIR / "golden"
 REPO = SMOKE_DIR.parents[3]
@@ -88,6 +95,7 @@ if os.name == "nt":
     _k32.ReadFile.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
     _k32.CancelIoEx.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
     _k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _k32.OpenProcess.restype = wintypes.HANDLE
     _INVALID_HANDLE = wintypes.HANDLE(-1).value
     _GENERIC_RW = 0xC0000000
     _OPEN_EXISTING = 3
@@ -249,6 +257,29 @@ class Editor:
             out.write_text(run.stdout + run.stderr)
         except (OSError, subprocess.SubprocessError) as e:
             out.write_text(f"gdb could not dump the stacks: {e}\n")
+    @staticmethod
+    def _persons_editor_here() -> int | None:
+        """The pid of the editor that listens on the default pipe when it is this workspace's (its exe is under this xLION folder): the tests and it
+        would work in the same project. Another workspace's editor is nobody's business here."""
+        if os.name != "nt" or PIPE == PERSONS_PIPE:
+            return None
+        h = _k32.CreateFileW(PERSONS_PIPE, _GENERIC_RW, 0, None, _OPEN_EXISTING, 0, None)
+        if h == _INVALID_HANDLE:
+            return None
+        pid = wintypes.DWORD()
+        try:
+            if not _k32.GetNamedPipeServerProcessId(wintypes.HANDLE(h), ctypes.byref(pid)):
+                return None
+        finally:
+            _k32.CloseHandle(h)
+        p = _k32.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+        if not p:
+            return None
+        name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        ok = _k32.QueryFullProcessImageNameW(wintypes.HANDLE(p), 0, name, ctypes.byref(size))
+        _k32.CloseHandle(wintypes.HANDLE(p))
+        return pid.value if ok and Path(name.value).resolve().is_relative_to(_ROOT) else None
+
     def start(self, ready_timeout: float = 120.0) -> None:
         if not self.exe.is_file():
             raise FileNotFoundError(f"editor exe not found: {self.exe} (build xLION or pass --exe)")
@@ -263,6 +294,8 @@ class Editor:
             pass
         else:
             raise RuntimeError("an editor is already running and owns the command pipe; close it before running the smoke tests (refusing to drive it)")
+        if (theirs := self._persons_editor_here()) is not None:
+            raise RuntimeError(f"an editor of this workspace is already running (pid {theirs}), started by hand: the tests write files of the project it has open; close it before running the smoke tests (it owns the command pipe {PERSONS_PIPE})")
         self.log_dir.mkdir(exist_ok=True)
         # The editor's own trace (LevelEditor.trace.log, with the crash handler's stack when it ran) is truncated by every launch: keep the one of
         # the launch that is ending, so an editor that died (and is being restarted) leaves its evidence behind.
@@ -281,6 +314,7 @@ class Editor:
         self._idle = None                    # (a new launch gets a new watchdog)
         self.proc = subprocess.Popen(argv, cwd=str(self.exe.parent), stdout=log, stderr=subprocess.STDOUT, preexec_fn=None if os.name == "nt" else _allow_ptrace_by_parent,
                                      env={**os.environ, "XEDITOR_NO_ASSERT_DIALOG": "1", "XEDITOR_VIRTUAL_INPUT": "1", "XEDITOR_NO_START_LEVEL": "1", "XLOG_USER_DIR": str(SMOKE_DIR / ".logs" / "user"), "XLOG_LOGS_DIR": str(SMOKE_DIR / ".logs" / "sessions"), **self.extra_env})   # an assert is logged + ends the editor, never a dialog nobody clicks
+        self._record()
         try:
             deadline = time.monotonic() + ready_timeout
             while time.monotonic() < deadline:
@@ -296,6 +330,18 @@ class Editor:
         except BaseException:
             self.stop()                     # never leave a half-started editor holding the pipe
             raise
+
+    def _record(self, running: bool = True) -> None:
+        """XEDITOR_RECORD=<file>: says there which windowed editor the tests have running, so that others on the machine do not take it for a person's."""
+        if not (file := os.environ.get("XEDITOR_RECORD")) or self.exe.stem != "xLION" or self.proc is None:
+            return
+        try:
+            if running:
+                Path(file).write_text(json.dumps({"pid": self.proc.pid, "pipe": PIPE, "exe": str(self.exe), "log": str(self.log_dir / f"editor_{self.launches}.log"), "since": time.time()}))
+            elif json.loads(Path(file).read_text())["pid"] == self.proc.pid:
+                Path(file).unlink()
+        except (OSError, ValueError, KeyError):
+            pass
 
     def stop(self, graceful: bool = True) -> None:
         """Ends the editor: it is asked to exit first (so its Logs end the launch cleanly, the way a person closing it does) and is killed if it has not gone in a few seconds."""
@@ -314,6 +360,8 @@ class Editor:
         if killed:
             self.proc.kill()
             self.wait_dead(timeout=60)      # a kill that lands while the core is written is only seen when the dump ends
+        if not self.alive():
+            self._record(running=False)
         if graceful and not killed and self.proc is not None and self.proc.returncode is not None and self.proc.returncode < 0:      # (proc None: start() refused before launching)
             sig = signal.Signals(-self.proc.returncode).name
             print(f"[harness] the editor died of {sig} while exiting (launch {self.launches}): see LevelEditor.problems.log / {self.log_dir}", file=sys.stderr)
