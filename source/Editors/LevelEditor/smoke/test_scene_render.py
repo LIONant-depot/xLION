@@ -168,9 +168,12 @@ def test_gi_bakes_the_surfels_of_the_meshes_and_holds_its_ray_budget(surfel_made
     env_scene, env = gi_environment(level, "5CE00023")
     level.ok(f"SetProperty -Scene {env_scene} -Id {env} -Component Environment -Path Environment/GI -After true")
     level.ok(f"SetProperty -Scene {env_scene} -Id {env} -Component Environment -Path Environment/GIRayBudget -After 4096")
-    got = scene(level, lambda g: g.get("GIMeshes", 0) >= 1 and g.get("GIRays", 0) > 0 and g.get("GIUpdated", 0) > 0, timeout=90)
-    assert got.get("GIMeshes", 0) >= 1, got
+    # (each number is one frame's: the meshes are picked in one frame and their rays counted in a later one, when the GPU has given them back - they
+    # are looked for one after the other, not in the same reply, which passed or failed by luck)
+    got = scene(level, lambda g: g.get("GIUpdated", 0) > 0, timeout=90)
     assert got.get("GIUpdated", 0) > 0, got
+    got = scene(level, lambda g: g.get("GIMeshes", 0) >= 1 and g.get("GIRays", 0) > 0, timeout=90)
+    assert got.get("GIMeshes", 0) >= 1, got
     assert 0 < got["GIRays"] <= (1 << 22) * 4, f"the GI's ray count ran away: {got}"
 
 
