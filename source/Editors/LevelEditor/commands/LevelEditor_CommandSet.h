@@ -242,6 +242,7 @@ namespace level_editor
         level_editor::commands::close_resource_editor_cmd         CmdCloseResourceEditor;
         level_editor::commands::make_material_cmd                 CmdMakeMaterial;
         level_editor::commands::material_status_cmd               CmdMaterialStatus;
+        level_editor::commands::new_id_cmd                        CmdNewId;
         level_editor::commands::save_all_cmd              CmdSaveAll;
         level_editor::commands::unsaved_cmd               CmdUnsaved;
         level_editor::commands::locate_resource_cmd               CmdLocateResource;
@@ -361,6 +362,7 @@ namespace level_editor
         , CmdCloseResourceEditor(Workspace, pEditor)
         , CmdMakeMaterial(Workspace, pEditor)
         , CmdMaterialStatus(Workspace, pEditor)
+        , CmdNewId(Workspace, pEditor)
         , CmdSaveAll(Workspace, pEditor)
         , CmdUnsaved(Workspace, pEditor)
         , CmdLocateResource(Workspace, pEditor)

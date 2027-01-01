@@ -108,11 +108,11 @@ def undo_redo(ed, name, change, after, before):
     from the state this one found."""
     ed.ok(f"{name}\\{change}")
     assert after(rows(ed, name)), f"after {change}: {rows(ed, name)}"
-    assert ed.cmd(f"{name}\\Undo") == "Undo: done"
+    assert ed.cmd(f"{name}\\Undo").startswith("Undo: done")
     assert before(rows(ed, name)), f"after undoing {change}: {rows(ed, name)}"
-    assert ed.cmd(f"{name}\\Redo") == "Redo: done"
+    assert ed.cmd(f"{name}\\Redo").startswith("Redo: done")
     assert after(rows(ed, name)), f"after redoing {change}: {rows(ed, name)}"
-    assert ed.cmd(f"{name}\\Undo") == "Undo: done"
+    assert ed.cmd(f"{name}\\Undo").startswith("Undo: done")
 
 
 def test_list_overrides_says_where_each_value_comes_from(ed):
@@ -161,7 +161,7 @@ def test_set_parent_inherits_and_refuses_a_cycle(ed):
     undo_redo(ed, "MI_Old", f"SetParent -Instance {INSTANCES['MI_Red']:016X}", lambda r: r[TINT][2:] == ("1, 0, 0, 1", "parent MI_Red"), lambda r: r[TINT][3] == "default")
     ed.ok(f"MI_Old\\SetParent -Instance {INSTANCES['MI_Red']:016X}")
     undo_redo(ed, "MI_Old", "SetParent -Instance 0", lambda r: r[TINT][3] == "default", lambda r: r[TINT][3] == "parent MI_Red")
-    assert ed.cmd("MI_Old\\Undo") == "Undo: done"
+    assert ed.cmd("MI_Old\\Undo").startswith("Undo: done")
 
     open_instance(ed, "MI_Red")
     assert "cycle" in ed.cmd(f"MI_Red\\SetParent -Instance {INSTANCES['MI_RedRough']:016X}")     # MI_RedRough inherits from MI_Red
@@ -182,10 +182,10 @@ def test_set_material_carries_by_id_then_by_name(ed):
     assert r["0000000000000011"][2:] == ("1, 0, 0, 1", "here"), r                    # by name (and type)
     assert r[ROUGH][2:] == ("0.7", "here"), r                                         # by id
     assert ALBEDO not in r and TINT not in r
-    assert ed.cmd("MI_Red\\Undo") == "Undo: done"
+    assert ed.cmd("MI_Red\\Undo").startswith("Undo: done")
     r = rows(ed, "MI_Red")
     assert r[TINT][2:] == ("1, 0, 0, 1", "here") and ALBEDO in r and "0000000000000011" not in r, r
-    assert ed.cmd("MI_Red\\Redo") == "Redo: done"
+    assert ed.cmd("MI_Red\\Redo").startswith("Redo: done")
     assert rows(ed, "MI_Red")["0000000000000011"][3] == "here"
 
     # what the new material has no parameter for stays as an orphan, not dropped

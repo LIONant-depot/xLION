@@ -212,6 +212,19 @@ namespace level_editor::commands
         xcmdline::parser::handle m_hName, m_hColor, m_hNormal, m_hORME, m_hFolder, m_hSource, m_hLicence;
     };
 
+    // NewId: an id for a new asset, so that nobody has to make one up ("16 hex digits, the last one odd").
+    struct new_id_cmd : xundo::query_command_base
+    {
+        new_id_cmd(xundo::system& System, void* pDataBase) noexcept : xundo::query_command_base(System, "NewId", pDataBase) {}
+        const char* getCommandHelp() const noexcept override { return "An id for a new asset: 16 hex digits nobody uses yet. Put the kind's id after it for CreateAsset -Asset (a model: E5359948C52D26D1). Usage: NewId"; }
+        void RegisterArguments() noexcept override {}
+        std::string Query() noexcept override
+        {
+            std::random_device Rd; std::mt19937_64 Gen((std::uint64_t(Rd()) << 32) ^ Rd());
+            return std::format("{:016X}", Gen() | 1ull);      // the low bit marks an id (an even one is read as a pointer)
+        }
+    };
+
     struct material_status_cmd : xundo::query_command_base
     {
         material_status_cmd(xundo::system& System, void* pDataBase) noexcept : xundo::query_command_base(System, "MaterialStatus", pDataBase) { RegisterArguments(); }

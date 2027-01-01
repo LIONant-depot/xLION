@@ -55,6 +55,10 @@ something to say, `; also ...` (what changed with it), `; note ...`, `; checked 
 For the writer of a command: fill `m_Receipt` in `Redo()` and return an empty string; whatever `Redo()` returns is still the
 reason the edit was not done. A panel that runs the command sees no receipt and needs no change.
 
+`Undo` and `Redo` of an asset's editor name the step: `Undo: done, took back: <the command>`, or `Undo: nothing to take back`.
+`NewId` answers an id for a new asset (16 hex digits nobody uses yet), so that nobody has to make one up for `CreateAsset`.
+
+
 ## What is still base64
 
 Only **binary** data: the packed `xmath` vectors of `Translate`, `Rotate` and `Scale` (`-Before`, `-After`; `xscene::commands::PackBlob`). Bytes are not text.

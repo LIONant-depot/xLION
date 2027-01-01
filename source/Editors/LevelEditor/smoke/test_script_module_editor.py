@@ -56,7 +56,7 @@ def module(editor):
 
         def undo(self, times: int = 1) -> None:
             for _ in range(times):
-                assert self.cmd("Undo") == "Undo: done"
+                assert self.cmd("Undo").startswith("Undo: done")
 
         def tree(self) -> dict:
             reply = self.cmd("ListTree")
