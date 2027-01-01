@@ -490,7 +490,11 @@ namespace xeditor
                 const std::string What = m_System.GetHistoryCommandString(static_cast<std::size_t>(i - 1));
                 const auto Id = m_System.GetHistoryEditId(static_cast<std::size_t>(i - 1));
                 m_System.Undo();
-                return m_System.GetUndoIndex() < i ? std::format("Undo: done, took back edit {}: {}", Id, What.substr(0, 200)) : std::string("Undo: nothing was taken back");
+                // A step that could not be taken back says so, and is still the last edit
+                if (const std::string Problem = m_System.TakeStepProblem(); !Problem.empty())
+                    return std::format("Undo: {}, edit {} {}: {} ({})", m_System.StepIsInPart() ? "done in part" : "NOT done", Id, m_System.StepIsInPart() ? "is neither whole nor taken back" : "stays", Problem, What.substr(0, 120));
+                const std::string Note = m_System.TakeReceipt();
+                return m_System.GetUndoIndex() < i ? std::format("Undo: done, took back edit {}: {}{}", Id, What.substr(0, 200), Note.empty() ? std::string() : "\nnote: " + Note) : std::string("Undo: nothing was taken back");
             }
         };
 
@@ -505,6 +509,8 @@ namespace xeditor
                 if (i < 0 || static_cast<std::size_t>(i) >= m_System.GetHistoryCount()) return "Redo: nothing to do again";
                 const std::string What = m_System.GetHistoryCommandString(static_cast<std::size_t>(i));
                 m_System.Redo();
+                if (const std::string Problem = m_System.TakeStepProblem(); !Problem.empty())
+                    return std::format("Redo: {}, edit {} {}: {} ({})", m_System.StepIsInPart() ? "done in part" : "NOT done", m_System.GetHistoryEditId(static_cast<std::size_t>(i)), m_System.StepIsInPart() ? "is neither whole nor taken back" : "stays taken back", Problem, What.substr(0, 120));
                 return m_System.GetUndoIndex() > i ? "Redo: done, did again: " + What.substr(0, 200) : std::string("Redo: nothing was done again");
             }
         };
