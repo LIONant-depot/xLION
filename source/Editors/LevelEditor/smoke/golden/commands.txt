@@ -90,6 +90,7 @@ MouseMove
 MouseWheel
 MoveAsset
 MoveAssetFile
+NewId
 NoiseCheck
 OpenInVisualStudio
 OpenLevel
