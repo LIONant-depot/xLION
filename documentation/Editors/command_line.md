@@ -35,6 +35,26 @@ Programs that build commands use `xeditor::Quote(text)` (C++) or `harness.quote(
 `xeditorcli <command line>` sends the raw command line of the process (`GetCommandLineW`, minus the program name) to the editor: nothing is re-parsed, re-quoted or re-joined on the way,
 so the editor sees exactly what was typed. `XEDITOR_PIPE` names another pipe than `\\.\pipe\xEditor_Console`.
 
+## What a command answers
+
+A question (a query) answers in words. An edit that was done answers nothing, or a **receipt** when the command gives one:
+one line whose first word says how it went.
+
+| First word | Means |
+|---|---|
+| (nothing) | done; this command gives no receipt |
+| `ok:` | done as asked |
+| `at_limit:` | done, and the value now stands at an end of its range |
+| `clamped:` | done, with another value than asked; the line says both |
+| anything else | not done, and nothing was changed; the newer commands begin it with `rejected:` |
+
+After the first word: what was set and to what, then in brackets what it was before and its range, then, only when there is
+something to say, `; also ...` (what changed with it), `; note ...`, `; checked ...` or `; not checked ...`. For example
+`ok: height = 2.6 (was 2.2; 1.5 to 3)`. An edit that was not done is not in the Undo list.
+
+For the writer of a command: fill `m_Receipt` in `Redo()` and return an empty string; whatever `Redo()` returns is still the
+reason the edit was not done. A panel that runs the command sees no receipt and needs no change.
+
 ## What is still base64
 
 Only **binary** data: the packed `xmath` vectors of `Translate`, `Rotate` and `Scale` (`-Before`, `-After`; `xscene::commands::PackBlob`). Bytes are not text.

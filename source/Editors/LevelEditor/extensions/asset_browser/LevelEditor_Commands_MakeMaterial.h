@@ -53,7 +53,7 @@ namespace level_editor::commands
                 return;
             }
             const std::string A = pHost->dispatch(S.m_Text);
-            if (S.m_Kind == 0 && !A.empty() && !A.starts_with("Compile: saved")) { m_State = 2; m_Why = std::format("{} (the line: {}) answered: {}", S.m_What, S.m_Text, A); return; }
+            if (S.m_Kind == 0 && !A.empty() && !A.starts_with("Compile: saved") && !A.starts_with("ok:") && !A.starts_with("at_limit:") && !A.starts_with("clamped:")) { m_State = 2; m_Why = std::format("{} (the line: {}) answered: {}", S.m_What, S.m_Text, A); return; }
             if (!S.m_Makes.empty()) { m_Made.push_back(S.m_Makes); }
             if (S.m_Text.starts_with("OpenResourceEditor") && m_Made.size()) m_Open.push_back(m_Made.back());
             if (S.m_Text.starts_with("CloseResourceEditor")) m_Open.clear();
