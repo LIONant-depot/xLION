@@ -58,6 +58,10 @@ reason the edit was not done. A panel that runs the command sees no receipt and 
 A done edit's receipt ends its first line with the edit's number: `ok: height = 2.4, at 0.6 (was 2.2; 1.5 to 3); edit 7`.
 `Undo` and `Redo` of an asset's editor name the step: `Undo: done, took back edit 7: <the command>`, or `Undo: nothing to take back`.
 `Undo -Edit 7` takes back exactly that edit and refuses when another came after it.
+A step that cannot be taken back, or done again, says so and stays where it was: `Undo: NOT done, edit 7 stays: <why>`
+(a level answers `Undo: NOT done, the step stays: <why>`, and `Undone` when all is well). Nothing was changed; remove the
+cause and send it again. `done in part` means the step is neither whole nor taken back, and the words name what is where.
+An Undo that worked and left something behind adds a note: `Undone, with a note: ...`.
 `NewId` answers an id for a new asset (16 hex digits nobody uses yet), so that nobody has to make one up for `CreateAsset`.
 
 
