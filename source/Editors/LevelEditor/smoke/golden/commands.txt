@@ -83,6 +83,8 @@ LogViewDelete
 LogViewSave
 LogViews
 LogWindow
+MakeMaterial
+MaterialStatus
 MouseButton
 MouseMove
 MouseWheel
