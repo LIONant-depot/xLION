@@ -467,17 +467,30 @@ namespace xeditor
 
         struct undo_cmd : xundo::query_command_base
         {
-            undo_cmd(xundo::system& System) noexcept : query_command_base(System, "Undo", nullptr) {}
-            const char* getCommandHelp() const noexcept override { return "Undoes the last edit. Usage: Undo"; }
-            void RegisterArguments() noexcept override {}
+            undo_cmd(xundo::system& System) noexcept : query_command_base(System, "Undo", nullptr) { RegisterArguments(); }
+            const char* getCommandHelp() const noexcept override { return "Undoes the last edit and names it. With -Edit it takes back exactly that edit (the number its receipt gave), and refuses when another edit came after it. Usage: Undo [-Edit number]"; }
+            void RegisterArguments() noexcept override { m_hEdit = m_Parser.addOption("Edit", "The edit's number, from its receipt", false, 1); }
+            xcmdline::parser::handle m_hEdit;
             // Names the step it took back, so that whoever asked (a person's key or an AI's line) knows which one it was
             std::string Query() noexcept override
             {
                 const int i = m_System.GetUndoIndex();
+                if (std::string E; cmd_util::GetArg(m_Parser, m_hEdit, E))
+                {
+                    const unsigned long Want = std::strtoul(E.c_str(), nullptr, 10), Last = m_System.GetLastEditId();
+                    if (Want == 0) return std::format("rejected: nothing was taken back. -Edit '{}' is not an edit's number", E);
+                    if (Want != Last)
+                    {
+                        for (int k = 0; k < i; ++k) if (m_System.GetHistoryEditId(static_cast<std::size_t>(k)) == Want)
+                            return std::format("rejected: nothing was taken back. Edit {} is not the last one: edit {} came after it ({})", Want, Last, m_System.GetHistoryCommandString(static_cast<std::size_t>(i - 1)).substr(0, 120));
+                        return std::format("rejected: nothing was taken back. There is no edit {} to take back{}", Want, Last ? std::format("; the last one is edit {}", Last) : std::string("; nothing is left to take back"));
+                    }
+                }
                 if (i <= 0) return "Undo: nothing to take back";
                 const std::string What = m_System.GetHistoryCommandString(static_cast<std::size_t>(i - 1));
+                const auto Id = m_System.GetHistoryEditId(static_cast<std::size_t>(i - 1));
                 m_System.Undo();
-                return m_System.GetUndoIndex() < i ? "Undo: done, took back: " + What.substr(0, 200) : std::string("Undo: nothing was taken back");
+                return m_System.GetUndoIndex() < i ? std::format("Undo: done, took back edit {}: {}", Id, What.substr(0, 200)) : std::string("Undo: nothing was taken back");
             }
         };
 
