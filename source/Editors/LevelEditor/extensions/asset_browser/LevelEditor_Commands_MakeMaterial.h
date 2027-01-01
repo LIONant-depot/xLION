@@ -17,19 +17,30 @@ namespace level_editor::commands
 {
     struct make_material_job
     {
-        struct step { int m_Kind = 0; std::string m_Text, m_What; };       // 0: run the line, 1: wait for the compile of the editor named, 2: run, whatever it answers
+        struct step { int m_Kind = 0; std::string m_Text, m_What, m_Makes; };       // 0: run the line, 1: wait for the compile of the editor named, 2: run, whatever it answers
         std::vector<step> m_Steps;
         std::size_t       m_iStep   = 0;
         int               m_Frames  = 0;          // frames spent on the step
         int               m_State   = 0;          // 0 working, 1 done, 2 failed
         std::string       m_Why, m_Instance;
+        std::vector<std::string> m_Made, m_Open;   // the assets made so far and the editors still open, by name: what a failure leaves behind
+        std::filesystem::path m_Notes; std::string m_Note;       // the line for MATERIALS.md, written when the material is done
         int               m_Task    = 0;
 
         void Frame() noexcept
         {
             auto* pHost = xeditor::host::current();
             if (!pHost || m_State != 0) return;
-            if (m_iStep >= m_Steps.size()) { m_State = 1; return; }
+            if (m_iStep >= m_Steps.size())
+            {
+                m_State = 1;
+                if (!m_Note.empty())
+                {
+                    std::error_code Ec; const bool bNew = !std::filesystem::exists(m_Notes, Ec);
+                    if (std::ofstream F(m_Notes, std::ios::app); F) { if (bNew) F << "# The materials of this project: where their pictures come from\n"; F << m_Note; }
+                }
+                return;
+            }
             auto& S = m_Steps[m_iStep];
             if (m_Frames++ < 2) return;                                    // an editor opened by the step before is listed by now
             if (S.m_Kind == 1)
@@ -43,7 +54,21 @@ namespace level_editor::commands
             }
             const std::string A = pHost->dispatch(S.m_Text);
             if (S.m_Kind == 0 && !A.empty() && !A.starts_with("Compile: saved")) { m_State = 2; m_Why = std::format("{} (the line: {}) answered: {}", S.m_What, S.m_Text, A); return; }
+            if (!S.m_Makes.empty()) { m_Made.push_back(S.m_Makes); }
+            if (S.m_Text.starts_with("OpenResourceEditor") && m_Made.size()) m_Open.push_back(m_Made.back());
+            if (S.m_Text.starts_with("CloseResourceEditor")) m_Open.clear();
             ++m_iStep; m_Frames = 0;
+        }
+        // What a failure leaves in the project, in words a person can act on
+        std::string Left() const
+        {
+            if (m_Made.empty()) return "Nothing was made: the project is as it was.";
+            std::string Out = "Left in the project (Asset Browser): ";
+            for (std::size_t i = 0; i < m_Made.size(); ++i) Out += std::format("{}'{}'", i ? ", " : "", m_Made[i]);
+            Out += ".";
+            if (!m_Open.empty()) Out += " Their editors are still open, so the fault can be looked at and corrected there (then Compile, which also saves).";
+            Out += " To start again, delete them in the Asset Browser and give the line again, or give another -Name.";
+            return Out;
         }
     };
     inline std::map<std::string, make_material_job>& MakeMaterialJobs() noexcept { static std::map<std::string, make_material_job> s; return s; }
@@ -55,7 +80,7 @@ namespace level_editor::commands
         {
             return "Makes a material of the project from pictures, in one line: a texture for each picture and a material instance of the standard material that shows them, all compiled. "
                    "It answers at once; MaterialStatus says when it is done. A parts file then names the material by -Name. The pictures must lie in the project's folder (copy them in first). "
-                   "-ORME is one picture with occlusion, roughness, metal and emissive in its red, green, blue and alpha. "
+                   "-ORME is one picture with occlusion, roughness and metal in its red, green and blue. "
                    "Usage: MakeMaterial -Name \"Parts oak\" -Color Assets/Wood/oak.png [-Normal picture] [-ORME picture] [-Folder folderguid] [-Source \"where the pictures come from\"] [-Licence \"CC0\"]";
         }
         void RegisterArguments() noexcept override
@@ -63,7 +88,7 @@ namespace level_editor::commands
             m_hName    = m_Parser.addOption("Name",    "The material's name, as a parts file will write it", true, 1);
             m_hColor   = m_Parser.addOption("Color",   "The colour picture (png, tga, jpg ...), a path in the project", true, 1);
             m_hNormal  = m_Parser.addOption("Normal",  "The normal picture (tangent space); without it the surface is flat", false, 1);
-            m_hORME    = m_Parser.addOption("ORME",    "One picture: occlusion, roughness, metal, emissive in R, G, B, A; without it the material's own values", false, 1);
+            m_hORME    = m_Parser.addOption("ORME",    "One picture: occlusion, roughness, metal in R, G, B; without it the material's own values", false, 1);
             m_hFolder  = m_Parser.addOption("Folder",  "The Asset Browser folder they appear in, 32 hex digits (default: the project's top folder)", false, 1);
             m_hSource  = m_Parser.addOption("Source",  "Where the pictures come from, written into the project's MATERIALS.md", false, 1);
             m_hLicence = m_Parser.addOption("Licence", "Their licence, written into the project's MATERIALS.md", false, 1);
@@ -128,9 +153,21 @@ namespace level_editor::commands
                 if (File.empty()) return;
                 const std::string TName = std::format("{} {}", Name, pKind), Id = NewId(), What = std::format("the {} texture", pKind);
                 Run(std::format("CreateAsset -Library {} -Type {:016X} -Asset {}{:016X} -Parent {} -Name \"{}\"", Library, TextureType, Id, TextureType, Parent, TName), What);
+                J.m_Steps.back().m_Makes = TName;
                 Run(std::format("OpenResourceEditor -Asset {}{:016X} -Library {}", Id, TextureType, Library), What);
                 Run(std::format("{}\\SetProperty -Path Texture/Usage -Value {}", TName, pUsage), What);
-                Run(std::format("{}\\SetProperty -Path Texture/Input/Filename -Value \"{}\"", TName, File), What);
+                if (std::string_view(pUsage) == "ORME")
+                {
+                    // one picture, its red, green and blue: a texture of this use takes each channel apart. Emissive stays 0 (a picture
+                    // without an alpha would otherwise glow all over)
+                    Run(std::format("{}\\SetProperty -Path Texture/InputType -Value ORME_INPUT", TName), What);
+                    for (auto& [pChannel, pFrom] : { std::pair{ "Occlusion (R)", "R" }, std::pair{ "Roughness (G)", "G" }, std::pair{ "Metallic (B)", "B" } })
+                    {
+                        Run(std::format("{}\\SetProperty -Path \"Texture/Input/{}/Copy From\" -Value {}", TName, pChannel, pFrom), What);
+                        Run(std::format("{}\\SetProperty -Path \"Texture/Input/{}/FileName\" -Value \"{}\"", TName, pChannel, File), What);
+                    }
+                }
+                else Run(std::format("{}\\SetProperty -Path Texture/Input/Filename -Value \"{}\"", TName, File), What);
                 Run(std::format("{}\\Compile", TName), What);
                 Textures.push_back({ TName, Id, pSampler });
             };
@@ -141,6 +178,7 @@ namespace level_editor::commands
             const std::string Id = NewId();
             J.m_Instance = std::format("{}{:016X}", Id, InstanceType);
             Run(std::format("CreateAsset -Library {} -Type {:016X} -Asset {} -Parent {} -Name \"{}\"", Library, InstanceType, J.m_Instance, Parent, Name), "the material");
+            J.m_Steps.back().m_Makes = Name;
             Run(std::format("OpenResourceEditor -Asset {} -Library {}", J.m_Instance, Library), "the material");
             Run(std::format("{}\\SetMaterial -Material 8D45F86DC5F2C003", Name), "the material");
             for (auto& T : Textures) Run(std::format("{}\\SetOverride -Id {} -Value {}", Name, T.m_Sampler, T.m_Id), "the material");
@@ -154,15 +192,10 @@ namespace level_editor::commands
             if (!Source.empty() || !Licence.empty())
             {
                 std::error_code Ec;
-                std::filesystem::path Notes = Root / "Assets" / "Parts" / "MATERIALS.md";
-                if (!std::filesystem::exists(Notes, Ec)) Notes = Root / "Assets" / "MATERIALS.md";
-                const bool bNew = !std::filesystem::exists(Notes, Ec);
-                if (std::ofstream F(Notes, std::ios::app); F)
-                {
-                    if (bNew) F << "# The materials of this project: where their pictures come from\n";
-                    F << std::format("\n- {} ({}): pictures {}{}{}. Source: {}. Licence: {}. Made by MakeMaterial; the licence is as the maker said, not read at the source.\n"
-                        , Name, J.m_Instance, C, N.empty() ? "" : ", " + N, O.empty() ? "" : ", " + O, Source.empty() ? "not said" : Source, Licence.empty() ? "not said" : Licence);
-                }
+                J.m_Notes = Root / "Assets" / "Parts" / "MATERIALS.md";
+                if (!std::filesystem::exists(J.m_Notes, Ec)) J.m_Notes = Root / "Assets" / "MATERIALS.md";
+                J.m_Note = std::format("\n- {} ({}): pictures {}{}{}. Source: {}. Licence: {}. Made by MakeMaterial; the licence is as the maker said, not read at the source.\n"
+                    , Name, J.m_Instance, C, N.empty() ? "" : ", " + N, O.empty() ? "" : ", " + O, Source.empty() ? "not said" : Source, Licence.empty() ? "not said" : Licence);
             }
 
             auto& Job = MakeMaterialJobs()[Name];
@@ -193,7 +226,7 @@ namespace level_editor::commands
             if (It == MakeMaterialJobs().end()) return std::format("MaterialStatus: no MakeMaterial for '{}' in this run of the editor", Name);
             auto& J = It->second;
             if (J.m_State == 1) return std::format("done: '{}' is material instance {}. A parts file names it \"{}\" in its Material record's Path", Name, J.m_Instance, Name);
-            if (J.m_State == 2) return std::format("failed: {}\nWhat was made before that step stays in the Asset Browser under the names '{} ...'; delete it there, or give another -Name", J.m_Why, Name);
+            if (J.m_State == 2) return std::format("failed: {}\n{}", J.m_Why, J.Left());
             return std::format("working: step {} of {}, {}", J.m_iStep + 1, J.m_Steps.size(), J.m_iStep < J.m_Steps.size() ? J.m_Steps[J.m_iStep].m_What : std::string("finishing"));
         }
         xcmdline::parser::handle m_hName;
