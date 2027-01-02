@@ -548,6 +548,10 @@ class Editor:
             timer.cancel()
             _k32.CloseHandle(h)
 
+    def focus(self, title: str) -> None:
+        """Give the keyboard to one panel by its tab's title (a Level's name, Assets, ...), as a click would, before real keys (post_key)."""
+        self.wait_for(f"FocusPanel -Name {title}", rf"^Focused {re.escape(title)}$", timeout=10)   # (a new Level's tab says "Level" until it is drawn)
+
     def cmd(self, line: str, *, timeout: float = 30.0, allow_disk: bool = False) -> str:
         """Send one command; returns the reply with trailing whitespace trimmed."""
         name = re.split(r"[\\/]", line.split(" -", 1)[0])[-1].split()[0]   # "<session>\<Cmd> -Opt ..." or "LevelEditor/Edit/<Cmd>"

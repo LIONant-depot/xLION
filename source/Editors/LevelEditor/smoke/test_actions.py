@@ -261,3 +261,11 @@ def test_run_action_says_which_editor_it_ran_in_and_takes_its_name(level):
         assert ed.cmd("RunAction -Path No/Such") == "No/Such did not run: no live action with that path"
     finally:
         other.cmd("Close -Save 0")
+
+
+def test_focus_panel_gives_a_panel_the_keyboard(level):
+    """Real keys go to the focused panel; with two Levels open a test must say which one has them (the Modeler's real-key paste
+    test, 2027-01-02). FocusPanel does what a click does; a title no panel has is refused with the titles that are."""
+    level.ed.focus(level.name)
+    reply = level.ed.cmd("FocusPanel -Name NoSuchPanel")
+    assert reply.startswith("FocusPanel: no panel 'NoSuchPanel' (there are: ") and level.name in reply, reply

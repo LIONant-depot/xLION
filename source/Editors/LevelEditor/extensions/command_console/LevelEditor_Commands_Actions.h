@@ -166,6 +166,46 @@ namespace level_editor::commands
         xcmdline::parser::handle m_hPath, m_hIn;
     };
 
+    // A program that presses real keys must first give them to one panel, as a click would: the keys go to ImGui's focused window
+    // (NavWindow, which RunPath and the key router read). Matches a window by its title, the part before "##" (a tab's title).
+    struct focus_panel_query_cmd : xundo::query_command_base
+    {
+        focus_panel_query_cmd(xundo::system& System, void*) noexcept : query_command_base(System, "FocusPanel", nullptr) { RegisterArguments(); }
+        const char* getCommandHelp() const noexcept override
+        {
+            return "Gives the keyboard to a panel by its title (a Level's or a resource's name, or a panel such as Assets), as a click on it would. Replies 'Focused <title>' or the titles it could be. Usage: FocusPanel -Name MyTestLevel";
+        }
+        void RegisterArguments() noexcept override { m_hName = m_Parser.addOption("Name", "The panel's title, as its tab shows it", true, 1); }
+        std::string Query() noexcept override
+        {
+            ImGuiContext* g = ImGui::GetCurrentContext();
+            if (!g) return kNoActions;
+            auto Arg = m_Parser.getOptionArgAs<std::string>(m_hName, 0);
+            if (std::holds_alternative<xerr>(Arg)) return "FocusPanel: bad arguments";
+            const auto& Name = std::get<std::string>(Arg);
+            auto Title = [](const char* p)         // the tab's text: before "##", without the icon and the spaces before the name
+            {
+                std::string_view s(p); s = s.substr(0, s.find("##"));
+                while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
+                if (const auto k = s.rfind("  "); k != std::string_view::npos) s = s.substr(k + 2);
+                while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
+                return s;
+            };
+            std::vector<ImGuiWindow*> Hits; std::string All;
+            for (ImGuiWindow* w : g->Windows)
+            {
+                if ((w->Flags & ImGuiWindowFlags_ChildWindow) && !w->DockIsActive && !w->DockNode) continue;   // (a docked panel counts: a Level's named tab sits docked inside its editor)
+                if (Title(w->Name).empty()) continue;
+                if (Title(w->Name) == Name) Hits.push_back(w);
+                else if (All.size() < 400) All += std::format("{}{}", All.empty() ? "" : ", ", Title(w->Name));
+            }
+            if (Hits.size() != 1) return Hits.empty() ? std::format("FocusPanel: no panel '{}' (there are: {})", Name, All) : std::format("FocusPanel: {} panels are titled '{}'", Hits.size(), Name);
+            ImGui::FocusWindow(Hits[0]);
+            return std::format("Focused {}", Name);
+        }
+        xcmdline::parser::handle m_hName;
+    };
+
     struct bind_key_query_cmd : xundo::query_command_base
     {
         bind_key_query_cmd(xundo::system& System, void*) noexcept : query_command_base(System, "BindKey", nullptr) { RegisterArguments(); }

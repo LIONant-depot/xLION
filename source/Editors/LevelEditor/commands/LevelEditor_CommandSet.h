@@ -265,6 +265,7 @@ namespace level_editor
         level_editor::commands::use_keymap_query_cmd              CmdUseKeymap;
         level_editor::commands::save_keymap_as_query_cmd          CmdSaveKeymapAs;
         level_editor::commands::run_action_query_cmd              CmdRunAction;
+        level_editor::commands::focus_panel_query_cmd             CmdFocusPanel;
         level_editor::commands::action_problems_query_cmd         CmdActionProblems;
         level_editor::commands::bind_key_query_cmd                CmdBindKey;
         level_editor::commands::reset_key_query_cmd               CmdResetKey;
@@ -385,6 +386,7 @@ namespace level_editor
         , CmdUseKeymap(Workspace, pEditor)
         , CmdSaveKeymapAs(Workspace, pEditor)
         , CmdRunAction(Workspace, pEditor)
+        , CmdFocusPanel(Workspace, pEditor)
         , CmdActionProblems(Workspace, pEditor)
         , CmdBindKey(Workspace, pEditor)
         , CmdResetKey(Workspace, pEditor)
@@ -508,6 +510,7 @@ namespace level_editor
             CmdUseKeymap.m_pDataBase = pEditor;
             CmdSaveKeymapAs.m_pDataBase = pEditor;
             CmdRunAction.m_pDataBase = pEditor;
+            CmdFocusPanel.m_pDataBase = pEditor;
             CmdActionProblems.m_pDataBase = pEditor;
             CmdBindKey.m_pDataBase = pEditor;
             CmdResetKey.m_pDataBase = pEditor;
