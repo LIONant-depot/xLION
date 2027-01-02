@@ -411,3 +411,27 @@ def test_a_clip_is_pasted_into_another_level(level):
     assert set(game_level.entities()) - before == made
     assert game_level.cmd("Undo") == "Undone"
     game_level.cmd("Close -Save 0")
+
+
+def test_a_clip_outlives_the_level_it_was_copied_from(level):
+    """Copied in one Level, that Level closed without a save, then pasted into the Level that stays: the clip is a snapshot of its own, so the
+    entities come with their values though nothing of their first Level is open any more."""
+    game_level = _second_level(level)
+    parent = _with_transform(game_level)
+    child = _with_transform(game_level, parent)
+    _set_position_x(game_level, parent, "4")
+    _set_position_x(game_level, child, "7")
+    clip = _copy(game_level, parent)
+    game_level.cmd("Close -Save 0")
+
+    before = set(level.entities())
+    new = f"7E57{next(level._ids):04X}"
+    level.ok(f"PasteEntity -Scene {level.scene} -Clip {clip} -NewId {new}")
+    made = set(level.entities()) - before
+    assert len(made) == 2 and new in made, made
+    (new_child,) = made - {new}
+    assert _position_x(level, new) == 4.0 and _position_x(level, new_child) == 7.0
+    assert _parent_handle(level, new) == "" and _parent_handle(level, new_child) != ""
+    assert level.cmd("Undo") == "Undone"
+    assert set(level.entities()) == before
+

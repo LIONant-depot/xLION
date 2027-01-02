@@ -370,6 +370,7 @@ namespace xeditor
         struct save_cmd : xundo::query_command_base
         {
             file_document& m_Doc;
+            std::function<std::string()> m_Note;      // the editor's own word about what was saved (a model the checks refuse), empty when there is none
             save_cmd(xundo::system& System, file_document& Doc) noexcept : query_command_base(System, "Save", nullptr), m_Doc(Doc) {}
             const char* getCommandHelp() const noexcept override { return "Saves the resource's file (which queues its compile). Usage: Save"; }
             void RegisterArguments() noexcept override {}
@@ -379,6 +380,7 @@ namespace xeditor
                 if (!Err.empty()) return "Save: " + Err;
                 std::vector<std::string> Errors;            // (saved, but a compile of it will fail: say so here, not only in CompileStatus)
                 if (m_Doc.isLoaded()) m_Doc.Validate(Errors);
+                if (Errors.empty()) { const std::string Note = m_Note ? m_Note() : std::string{}; return Note.empty() ? std::string("Save: saved") : "Save: saved. " + Note; }
                 return Errors.empty() ? "Save: saved" : std::format("Save: saved, but it will NOT compile ({} validation error{}; the last good compile stays): {}", Errors.size(), Errors.size() == 1 ? "" : "s", Errors.front());
             }
         };
@@ -465,10 +467,35 @@ namespace xeditor
 
         struct undo_cmd : xundo::query_command_base
         {
-            undo_cmd(xundo::system& System) noexcept : query_command_base(System, "Undo", nullptr) {}
-            const char* getCommandHelp() const noexcept override { return "Undoes the last edit. Usage: Undo"; }
-            void RegisterArguments() noexcept override {}
-            std::string Query() noexcept override { m_System.Undo(); return "Undo: done"; }
+            undo_cmd(xundo::system& System) noexcept : query_command_base(System, "Undo", nullptr) { RegisterArguments(); }
+            const char* getCommandHelp() const noexcept override { return "Undoes the last edit and names it. With -Edit it takes back exactly that edit (the number its receipt gave), and refuses when another edit came after it. Usage: Undo [-Edit number]"; }
+            void RegisterArguments() noexcept override { m_hEdit = m_Parser.addOption("Edit", "The edit's number, from its receipt", false, 1); }
+            xcmdline::parser::handle m_hEdit;
+            // Names the step it took back, so that whoever asked (a person's key or an AI's line) knows which one it was
+            std::string Query() noexcept override
+            {
+                const int i = m_System.GetUndoIndex();
+                if (std::string E; cmd_util::GetArg(m_Parser, m_hEdit, E))
+                {
+                    const unsigned long Want = std::strtoul(E.c_str(), nullptr, 10), Last = m_System.GetLastEditId();
+                    if (Want == 0) return std::format("rejected: nothing was taken back. -Edit '{}' is not an edit's number", E);
+                    if (Want != Last)
+                    {
+                        for (int k = 0; k < i; ++k) if (m_System.GetHistoryEditId(static_cast<std::size_t>(k)) == Want)
+                            return std::format("rejected: nothing was taken back. Edit {} is not the last one: edit {} came after it ({})", Want, Last, m_System.GetHistoryCommandString(static_cast<std::size_t>(i - 1)).substr(0, 120));
+                        return std::format("rejected: nothing was taken back. There is no edit {} to take back{}", Want, Last ? std::format("; the last one is edit {}", Last) : std::string("; nothing is left to take back"));
+                    }
+                }
+                if (i <= 0) return "Undo: nothing to take back";
+                const std::string What = m_System.GetHistoryCommandString(static_cast<std::size_t>(i - 1));
+                const auto Id = m_System.GetHistoryEditId(static_cast<std::size_t>(i - 1));
+                m_System.Undo();
+                // A step that could not be taken back says so, and is still the last edit
+                if (const std::string Problem = m_System.TakeStepProblem(); !Problem.empty())
+                    return std::format("Undo: {}, edit {} {}: {} ({})", m_System.StepIsInPart() ? "done in part" : "NOT done", Id, m_System.StepIsInPart() ? "is neither whole nor taken back" : "stays", Problem, What.substr(0, 120));
+                const std::string Note = m_System.TakeReceipt();
+                return m_System.GetUndoIndex() < i ? std::format("Undo: done, took back edit {}: {}{}", Id, What.substr(0, 200), Note.empty() ? std::string() : "\nnote: " + Note) : std::string("Undo: nothing was taken back");
+            }
         };
 
         struct redo_cmd : xundo::query_command_base
@@ -476,7 +503,16 @@ namespace xeditor
             redo_cmd(xundo::system& System) noexcept : query_command_base(System, "Redo", nullptr) {}
             const char* getCommandHelp() const noexcept override { return "Redoes the last undone edit. Usage: Redo"; }
             void RegisterArguments() noexcept override {}
-            std::string Query() noexcept override { m_System.Redo(); return "Redo: done"; }
+            std::string Query() noexcept override
+            {
+                const int i = m_System.GetUndoIndex();
+                if (i < 0 || static_cast<std::size_t>(i) >= m_System.GetHistoryCount()) return "Redo: nothing to do again";
+                const std::string What = m_System.GetHistoryCommandString(static_cast<std::size_t>(i));
+                m_System.Redo();
+                if (const std::string Problem = m_System.TakeStepProblem(); !Problem.empty())
+                    return std::format("Redo: {}, edit {} {}: {} ({})", m_System.StepIsInPart() ? "done in part" : "NOT done", m_System.GetHistoryEditId(static_cast<std::size_t>(i)), m_System.StepIsInPart() ? "is neither whole nor taken back" : "stays taken back", Problem, What.substr(0, 120));
+                return m_System.GetUndoIndex() > i ? "Redo: done, did again: " + What.substr(0, 200) : std::string("Redo: nothing was done again");
+            }
         };
     }
 

@@ -52,6 +52,7 @@
 #include "dependencies/xresource_pipeline_v2/source/editor/xresource_editor_commands_source_control.h"
 
 #include "source/Editors/LevelEditor/extensions/asset_browser/LevelEditor_Commands_ResourceEditors.h"
+#include "source/Editors/LevelEditor/extensions/asset_browser/LevelEditor_Commands_MakeMaterial.h"
 
 
 #include "source/Editors/LevelEditor/LevelEditor_Theme.h"
