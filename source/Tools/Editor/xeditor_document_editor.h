@@ -650,6 +650,7 @@ namespace xeditor
 
         T_DOC                                   m_Document;
         xundo::system                           m_Undo;
+        std::vector<void*>                      m_ScopedInstances;          // what this editor gave the actions as an instance (forgotten at close)
         document_actions                        m_Actions{ *this };         // Save / Undo / Redo / Compile as actions: their keys, menu items and hints (see xeditor_document_actions.h)
         std::vector<std::string>                m_ValidationErrors;
         document_cmds::save_cmd                 m_Save;
@@ -690,7 +691,7 @@ namespace xeditor
             xresource_editor::g_LibMgr.m_OnOrderDone.Register<&document_editor::OnOrderDone>(*this);
         }
 
-        ~document_editor() noexcept override { xresource_editor::g_LibMgr.m_OnCompilationState.RemoveDelegates(this); xresource_editor::g_LibMgr.m_OnOrderDone.RemoveDelegates(this); }
+        ~document_editor() noexcept override { if (auto* pCtx = ActionContext()) for (void* p : m_ScopedInstances) pCtx->Forget(p); xresource_editor::g_LibMgr.m_OnCompilationState.RemoveDelegates(this); xresource_editor::g_LibMgr.m_OnOrderDone.RemoveDelegates(this); }
 
         // ---- what a resource type overrides
         // An editor with actions of its own (a preview key, say) makes them live here: called for every window of the editor, after Editor/... is.
@@ -700,7 +701,14 @@ namespace xeditor
         bool BeginEditorWindow(const char* pTitle, bool* pOpen = nullptr, ImGuiWindowFlags Flags = 0) noexcept
         {
             const bool bShown = ImGui::Begin(pTitle, pOpen, Flags);
-            if (auto* pCtx = ActionContext()) { pCtx->Scope(m_Actions); RegisterActions(*pCtx); }
+            if (auto* pCtx = ActionContext())
+            {
+                const std::size_t First = pCtx->ScopeCount();
+                pCtx->Scope(m_Actions); RegisterActions(*pCtx);
+                // which instances this editor gave (its own actions and a subclass's): they are forgotten when it closes
+                for (std::size_t i = First; i < pCtx->ScopeCount(); ++i)
+                    if (void* p = pCtx->ScopeInstance(i); std::find(m_ScopedInstances.begin(), m_ScopedInstances.end(), p) == m_ScopedInstances.end()) m_ScopedInstances.push_back(p);
+            }
             return bShown;
         }
 

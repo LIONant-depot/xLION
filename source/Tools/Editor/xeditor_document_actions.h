@@ -59,6 +59,16 @@ namespace xeditor
     XPROPERTY_REG(document_actions)
     XIMGUI_ACTIONS_OWNER(document_actions)
 
+    // A person who pressed Ctrl+Z, Ctrl+Y or the toolbar's arrow reads the same sentence a command would answer when the step
+    // could not be taken back or done again (the step stays where it was), and the note of an Undo that left something behind.
+    inline void TellStepProblem(xundo::system& Undo, const char* pWhat) noexcept
+    {
+        if (const std::string Problem = Undo.TakeStepProblem(); !Problem.empty())
+            xeditor::NotifyToast(std::format("{}: {}, the step stays: {}", pWhat, Undo.StepIsInPart() ? "done in part" : "NOT done", Problem));
+        else if (const std::string Note = Undo.TakeReceipt(); !Note.empty() && std::string_view(pWhat) == "Undo")
+            xeditor::NotifyToast(std::format("Undo: done, with a note: {}", Note));
+    }
+
     inline const char* document_actions::WhyNoSave() const noexcept
     {
         return m_pEditor->getDocument().isDirty() ? nullptr : "no changes to save";
@@ -70,14 +80,14 @@ namespace xeditor
     {
         return m_pEditor->getUndo().GetUndoIndex() > 0 ? nullptr : "nothing to undo";
     }
-    inline void document_actions::Undo() noexcept { m_pEditor->getUndo().Undo(); }
+    inline void document_actions::Undo() noexcept { m_pEditor->getUndo().Undo(); TellStepProblem(m_pEditor->getUndo(), "Undo"); }
 
     inline const char* document_actions::WhyNoRedo() const noexcept
     {
         auto& U = m_pEditor->getUndo();
         return U.GetUndoIndex() < static_cast<int>(U.GetHistoryCount()) ? nullptr : "nothing to redo";
     }
-    inline void document_actions::Redo() noexcept { m_pEditor->getUndo().Redo(); }
+    inline void document_actions::Redo() noexcept { m_pEditor->getUndo().Redo(); TellStepProblem(m_pEditor->getUndo(), "Redo"); }
 
     inline const char* document_actions::WhyNoCompile() const noexcept
     {
